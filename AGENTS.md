@@ -48,5 +48,6 @@ Don't bring in methods, tests, cut-offs or packages that these materials don't u
 ## Files
 - `AGENTS.md`: this guide
 - `implementation.md`: the plan
+- `EVALUATION.md`: evaluation checklist and answer key
 - `.claude/skills/rreaaapp-linear-regression/SKILL.md`: one skill with all 8 RREAAAPP steps (one line each, like the logistic example)
 - `analysis/linear_regression.qmd`: the worked analysis

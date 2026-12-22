@@ -15,6 +15,7 @@ Simple skills and a worked example for **multiple linear regression** of HbA1c, 
 
 ## Files
 - `.claude/skills/rreaaapp-linear-regression/SKILL.md`: all 8 RREAAAPP steps in one skill
+- `EVALUATION.md`: simple steps to check the analysis (re-run, compare with another AI, p values, interpretation) and an answer key
 - `analysis/linear_regression.qmd`: worked analysis
 - `analysis/linear_regression.html`: rendered report
 - `data/datamssm_a.dta`: dataset (4,340 adults; source: course practical)

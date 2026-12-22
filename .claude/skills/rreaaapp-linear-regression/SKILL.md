@@ -22,3 +22,5 @@ description: RREAAAPP steps for multiple linear regression in R (Reason, Read, E
 **Publish:** create github repository (`git init`, `git push`), ask before publishing
 
 Worked example: `analysis/linear_regression.qmd`
+
+Evaluate: follow `EVALUATION.md` (re-run in Positron, compare with another AI, check p values and interpretation)
