@@ -12,3 +12,6 @@ Linear_Regression_Practicals2023.html
 analysis/*_files/
 analysis/.quarto/
 .quarto/
+
+# Local preview config
+.claude/launch.json
