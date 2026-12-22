@@ -70,6 +70,11 @@ anova(lin_m1, lin_m2)
 # ---- Part D: model checking (Model 2) ---------------------------------------
 par(mfrow = c(2, 2)); plot(lin_m2); par(mfrow = c(1, 1))  # linearity, normality, variance
 
+# Linearity: do squared terms improve the model? (partial F test)
+lin_m2_quad <- update(lin_m2, . ~ . + I(years_working^2) + I(phys_activity^2) +
+                        I(phys_activity^2):obesity)
+anova(lin_m2, lin_m2_quad)
+
 shapiro.test(residuals(lin_m2))   # normality
 bptest(lin_m2)                    # homoscedasticity
 dwtest(lin_m2)                    # independence (autocorrelation)
@@ -108,3 +113,19 @@ ggplot(pred, aes(phys_activity, fit, colour = obesity, fill = obesity)) +
   geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, colour = NA) +
   geom_line(linewidth = 1) +
   labs(x = "Physical activity score", y = "Predicted QOL")
+
+# Activity slope in each obesity group, with 95% CI
+# (obese slope = phys_activity + interaction; Var(a + b) = Var(a) + Var(b) + 2Cov(a, b))
+V <- vcov(lin_m2)
+b <- coef(lin_m2)
+slopes <- tibble(
+  group = c("not obese", "obese"),
+  slope = c(b["phys_activity"], b["phys_activity"] + b["phys_activity:obesityobese"]),
+  se = c(sqrt(V["phys_activity", "phys_activity"]),
+         sqrt(V["phys_activity", "phys_activity"] +
+                V["phys_activity:obesityobese", "phys_activity:obesityobese"] +
+                2 * V["phys_activity", "phys_activity:obesityobese"]))
+) %>%
+  mutate(ci_low = slope - qt(0.975, df.residual(lin_m2)) * se,
+         ci_high = slope + qt(0.975, df.residual(lin_m2)) * se)
+slopes

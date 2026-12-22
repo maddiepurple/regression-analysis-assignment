@@ -522,22 +522,27 @@ lin_aug %>%
 #| label: tbl-linear-tests
 #| tbl-cap: "Linear Model 2: formal assumption tests"
 
+# Linearity: add squared terms (activity curvature allowed to differ by obesity)
+# and test them together with a partial F test
+lin_m2_quad <- update(lin_m2, . ~ . + I(years_working^2) + I(phys_activity^2) +
+                        I(phys_activity^2):obesity)
+lin_quad <- anova(lin_m2, lin_m2_quad)
+
 sw <- shapiro.test(residuals(lin_m2))
 bp <- bptest(lin_m2)
 dw <- dwtest(lin_m2)
 
 tibble(
-  Assumption = c("Normality of residuals", "Homoscedasticity", "Independence"),
-  Test = c("Shapiro-Wilk", "Breusch-Pagan", "Durbin-Watson"),
-  Statistic = c(sw$statistic, bp$statistic, dw$statistic),
-  `p value` = c(sw$p.value, bp$p.value, dw$p.value),
-  Conclusion = if_else(c(sw$p.value, bp$p.value, dw$p.value) < 0.05,
-                       "Violated", "Not violated")
+  Assumption = c("Linearity", "Normality of residuals", "Homoscedasticity", "Independence"),
+  Test = c("Partial F test of squared terms", "Shapiro-Wilk", "Breusch-Pagan", "Durbin-Watson"),
+  Statistic = c(lin_quad$F[2], sw$statistic, bp$statistic, dw$statistic),
+  `p value` = c(lin_quad$`Pr(>F)`[2], sw$p.value, bp$p.value, dw$p.value),
+  Conclusion = if_else(`p value` < 0.05, "Violated", "Not violated")
 ) %>%
   kable(digits = 3)
 ```
 
-- **Linearity:** the residuals scatter randomly around zero against the fitted values and each covariate, and the loess lines are flat. Linearity holds.
+- **Linearity:** the residuals scatter randomly around zero against the fitted values and each covariate, and the loess lines are flat. A formal test agrees: adding squared terms for years working and physical activity (with the activity curve allowed to differ by obesity) does not improve the model (partial F = `r round(lin_quad$F[2], 2)` on `r lin_quad$Df[2]` and `r lin_quad$Res.Df[2]` df, p = `r round(lin_quad$"Pr(>F)"[2], 3)`). Linearity holds.
 - **Normality:** the Q-Q plot follows the line and Shapiro-Wilk gives p = `r round(sw$p.value, 3)`, so the residuals are approximately normal.
 - **Homoscedasticity:** the scale-location plot is flat and Breusch-Pagan gives p = `r round(bp$p.value, 3)`, so the variance is constant.
 - **Independence:** each row is a different, independently simulated worker. Durbin-Watson = `r round(dw$statistic, 2)` (close to 2, p = `r round(dw$p.value, 3)`) shows no autocorrelation.
@@ -1021,13 +1026,40 @@ prob_anx <- predict(log_m1, newdata = typical, type = "response")
 
 ### Linear regression: quality of life
 
+```{r}
+#| label: tbl-linear-slopes
+#| tbl-cap: "Linear Model 2: physical activity slope (change in mean QOL per 1-point increase in activity) in each obesity group, adjusted for years working"
+
+# Slope for obese workers = phys_activity + interaction.
+# Its SE combines both variances and their covariance: Var(a + b) = Var(a) + Var(b) + 2Cov(a, b)
+V <- vcov(lin_m2)
+se_nonobese <- sqrt(V["phys_activity", "phys_activity"])
+se_obese <- sqrt(V["phys_activity", "phys_activity"] +
+                   V["phys_activity:obesityobese", "phys_activity:obesityobese"] +
+                   2 * V["phys_activity", "phys_activity:obesityobese"])
+t_crit <- qt(0.975, df = df.residual(lin_m2))
+
+lin_slopes <- tibble(
+  Group = c("Not obese", "Obese"),
+  Slope = c(slope_lin_nonobese, slope_lin_obese),
+  SE = c(se_nonobese, se_obese)
+) %>%
+  mutate(`95% CI lower` = Slope - t_crit * SE,
+         `95% CI upper` = Slope + t_crit * SE,
+         `p value` = 2 * pt(abs(Slope / SE), df = df.residual(lin_m2), lower.tail = FALSE))
+
+lin_slopes %>%
+  mutate(`p value` = if_else(`p value` < 0.001, "< 0.001", sprintf("%.3f", `p value`))) %>%
+  kable(digits = 2)
+```
+
 **Main effects (Model 2):**
 
 - **Years working:** each extra year of work is associated with a `r round(abs(b_lin["years_working"]), 2)`-point **decrease** in mean QOL, holding activity and obesity constant (p < 0.001). Over 10 years this is about `r round(abs(b_lin["years_working"]) * 10, 1)` points.
 - **Physical activity:** in **non-obese** workers, each 1-point increase in activity is associated with a `r round(slope_lin_nonobese, 2)`-point **increase** in mean QOL (p < 0.001).
 - **Obesity:** at an activity score of 0, obese workers have a mean QOL `r round(abs(b_lin["obesityobese"]), 1)` points **lower** than non-obese workers (p < 0.001). Because of the interaction, this gap shrinks as activity rises and reverses beyond an activity score of about `r round(cross_lin, 1)` (only `r sum(dataset1$obesity == "obese" & dataset1$phys_activity > cross_lin)` obese workers are above this level, so the reversal should be read cautiously).
 
-**Interaction:** the interaction term is `r round(b_lin["phys_activity:obesityobese"], 2)` (p `r ifelse(p_lin_int < 0.001, "< 0.001", paste("=", round(p_lin_int, 3)))`). Physical activity is **significantly more beneficial for obese workers**: their QOL rises by `r round(slope_lin_obese, 2)` points per activity point, compared with `r round(slope_lin_nonobese, 2)` in non-obese workers. In @fig-interaction-linear the lines converge: the obesity gap of about `r round(abs(b_lin["obesityobese"]), 0)` points at activity 0 closes at an activity score of about `r round(cross_lin, 1)`.
+**Interaction:** the interaction term is `r round(b_lin["phys_activity:obesityobese"], 2)` (p `r ifelse(p_lin_int < 0.001, "< 0.001", paste("=", round(p_lin_int, 3)))`). Physical activity is **significantly more beneficial for obese workers**: their QOL rises by `r round(slope_lin_obese, 2)` points per activity point (95% CI `r round(lin_slopes[["95% CI lower"]][2], 2)` to `r round(lin_slopes[["95% CI upper"]][2], 2)`), compared with `r round(slope_lin_nonobese, 2)` (95% CI `r round(lin_slopes[["95% CI lower"]][1], 2)` to `r round(lin_slopes[["95% CI upper"]][1], 2)`) in non-obese workers (@tbl-linear-slopes). Both slopes are significantly above zero, so activity is associated with higher QOL in both groups. In @fig-interaction-linear the lines converge: the obesity gap of about `r round(abs(b_lin["obesityobese"]), 0)` points at activity 0 closes at an activity score of about `r round(cross_lin, 1)`.
 
 **Model 1 vs Model 2:** Model 1 reports a single obesity effect (`r round(coef(lin_m1)["obesityobese"], 2)`) and a single activity slope (`r round(coef(lin_m1)["phys_activity"], 2)`). These average over the two groups and hide the fact that the obesity gap depends on activity level. Model 2 fits significantly better (partial F test p < 0.001) and explains `r round(glance(lin_m2)$r.squared * 100, 1)`% of the variation in QOL, against `r round(glance(lin_m1)$r.squared * 100, 1)`% for Model 1.
 

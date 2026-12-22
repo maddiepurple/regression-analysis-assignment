@@ -25,6 +25,7 @@ Tick each box. If a box fails, write down what was different and why.
 | Linear Model 2: interaction β (activity × obese) | 1.71, p < 0.001 | | |
 | Linear: preferred model | Model 2 (partial F test p < 0.001) | | |
 | Linear Model 2: adjusted R² | 0.507 | | |
+| Linear Model 2: activity slope, obese (95% CI) | 4.70 (3.95, 5.44) | | |
 | Logistic: n | 391 (116 poor sleepers, 29.7%) | | |
 | Logistic Model 1: anxiety OR | 1.46 (1.24, 1.74) | | |
 | Logistic Model 1: stress OR | 1.24 (1.05, 1.47) | | |
@@ -58,7 +59,7 @@ Tick each box. If a box fails, write down what was different and why.
 - [ ] R² is the **% of variation in QOL explained**; pseudo-R² is **not** a % of variance explained and is described as modest.
 
 ## Step 5. Check the diagnostics are reported honestly
-- [ ] **Linear:** Shapiro-Wilk p = 0.277, Breusch-Pagan p = 0.853, Durbin-Watson = 2.00. All assumptions **met**.
+- [ ] **Linear:** partial F test of squared terms p = 0.165 (linearity), Shapiro-Wilk p = 0.277, Breusch-Pagan p = 0.853, Durbin-Watson = 2.00. All assumptions **met**.
 - [ ] **Logistic:** Box-Tidwell terms all p > 0.05 (linearity in the logit met); independence by design; Model 1 VIFs all < 3, but the DASS-21 subscales correlate up to r = 0.83 (moderate collinearity). In Model 2, anxiety keeps a VIF of 5.4 even after centring.
 - [ ] **Influence:** Cook's distance, DFBETAS and leverage are counted for both models, and the refit without Cook's-flagged points is reported:
   - Linear: the interaction β moves only from 1.71 to 1.64 (**robust**).
@@ -81,7 +82,7 @@ Tick each box. If a box fails, write down what was different and why.
 
 **Model comparison:** partial F = 13.97, p < 0.001, so **Model 2 is preferred**.
 
-**Correct interpretation:** each extra year of work is associated with a 0.21-point lower mean QOL, adjusted for the other covariates. Physical activity is significantly more beneficial for obese workers (4.70 vs 2.98 QOL points per activity point).
+**Correct interpretation:** each extra year of work is associated with a 0.21-point lower mean QOL, adjusted for the other covariates. Physical activity is significantly more beneficial for obese workers (4.70, 95% CI 3.95 to 5.44, vs 2.98, 95% CI 2.48 to 3.49, QOL points per activity point).
 
 ## Answer key: logistic regression of poor sleep quality (Dataset 2, n = 391)
 
