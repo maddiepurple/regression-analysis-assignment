@@ -28,3 +28,5 @@ Prof Kim's Statistical Analysis Assignment: linear regression of QOL on simulate
 - `docs/data_generation.md`
 - `regression_assignment.qmd`: the submission
 - `references.bib`, `manifest.json`
+- `EVALUATION.md`: evaluation checklist and answer key
+- `../.claude/skills/rreaaapp-regression-assignment/SKILL.md`: RREAAAPP skill for this assignment, with evaluation steps

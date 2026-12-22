@@ -11,6 +11,7 @@
 | Raw data | `regression-analysis-assignment/data/` (Dataset 1, simulated; Dataset 2 is real MPH data, kept private, available on request) |
 | Data generation documentation | `regression-analysis-assignment/docs/data_generation.md` |
 | Evaluation checklist and answer key | `regression-analysis-assignment/EVALUATION.md` |
+| RREAAAPP skill with evaluation steps | `.claude/skills/rreaaapp-regression-assignment/SKILL.md` |
 
 **Group members:** Dr. Aidil Hasibuan bin Abd Rahman (24203204), Dr. Amalina binti Anuar (24203205), Dr. Yazreen Najihah binti Mohd Nor (24203206), Dr. Madiihah binti Mohamad Nasriff (24203199)
 
