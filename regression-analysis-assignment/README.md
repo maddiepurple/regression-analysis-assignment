@@ -2,7 +2,7 @@
 
 Linear regression of **quality of life** (simulated data, 400 workers, physical activity × obesity interaction) and logistic regression of **poor sleep quality** among 391 government retirees in Kelantan (real MPH dissertation data, anxiety × chronic illness interaction).
 
-**Rendered report (Posit Connect):** *link to be added after publishing*
+**Rendered report (Posit Connect Cloud):** <https://01a29bdd-ac17-8c6c-2a0b-b7d3a3dadede.share.connect.posit.cloud/>
 **Repository:** <https://github.com/maddiepurple/regression-analysis-assignment>
 
 ## Group members

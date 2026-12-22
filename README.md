@@ -1,6 +1,8 @@
 # Regression Analysis Assignment
 
 > **Markers, start here:** the assignment is in [`regression-analysis-assignment/`](regression-analysis-assignment/). Its README lists the group members, files, models, key findings and the Posit Connect link.
+>
+> **Published report (Posit Connect Cloud):** <https://01a29bdd-ac17-8c6c-2a0b-b7d3a3dadede.share.connect.posit.cloud/>
 
 | Part | Where |
 |---|---|
