@@ -36,6 +36,8 @@ bibliography: references.bib
 
 **GitHub repository:** <https://github.com/maddiepurple/regression-analysis-assignment>
 
+**Published report (Posit Connect Cloud):** <https://01a29bdd-ac17-8c6c-2a0b-b7d3a3dadede.share.connect.posit.cloud/>
+
 # Introduction {.unnumbered}
 
 This report has two analyses:
