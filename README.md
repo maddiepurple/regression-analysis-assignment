@@ -2,19 +2,19 @@
 
 Simple skills and a worked example for **multiple linear regression** of HbA1c, following the **RREAAAPP** workflow from the DrPH Multivariable Analysis course.
 
-| Step | Skill | What it does |
-|---|---|---|
-| Reason | `lr-reason` | Outcome (hba1c), covariates, aim |
-| Read | `lr-read` | Read `datamssm_a.dta` with haven; labels become factors |
-| Explore | `lr-explore` | Missing data, outliers, data-entry errors, histograms, box plots, bar charts, correlation |
-| Assumptions | `lr-assumptions` | Fixed X, normality, equal variance, independence, linearity, no multicollinearity |
-| Analyze | `lr-analyze` | Univariable and multivariable `lm()`, stepAIC selection, `anova()`, no interaction |
-| Assessment | `lr-assessment` | R², F test, residual plots, Shapiro-Wilk, Breusch-Pagan, leverage, Cook's distance |
-| Presentation | `lr-presentation` | gtsummary tables of β, 95% CI and p values |
-| Publish | `lr-publish` | Push to GitHub |
+| Step | What it does |
+|---|---|
+| Reason | Outcome (hba1c), covariates, aim |
+| Read | Read `datamssm_a.dta` with haven; labels become factors |
+| Explore | Missing data, outliers, data-entry errors, histograms, box plots, bar charts, correlation |
+| Assumptions | Fixed X, normality, equal variance, independence, linearity, no multicollinearity |
+| Analyze | Univariable and multivariable `lm()`, stepAIC selection, `anova()`, no interaction |
+| Assessment | R², F test, residual plots, Shapiro-Wilk, Breusch-Pagan, leverage, Cook's distance |
+| Presentation | gtsummary tables of β, 95% CI and p values |
+| Publish | Push to GitHub |
 
 ## Files
-- `.claude/skills/lr-*/SKILL.md`: the 8 skills
+- `.claude/skills/rreaaapp-linear-regression/SKILL.md`: all 8 RREAAAPP steps in one skill
 - `analysis/linear_regression.qmd`: worked analysis
 - `analysis/linear_regression.html`: rendered report
 - `data/datamssm_a.dta`: dataset (4,340 adults; source: course practical)
