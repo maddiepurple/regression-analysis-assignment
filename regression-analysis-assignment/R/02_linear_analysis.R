@@ -129,3 +129,15 @@ slopes <- tibble(
   mutate(ci_low = slope - qt(0.975, df.residual(lin_m2)) * se,
          ci_high = slope + qt(0.975, df.residual(lin_m2)) * se)
 slopes
+
+# Obesity difference at the mean activity score (not at activity 0, which is an extrapolation)
+a <- mean(dataset1$phys_activity)
+L <- c(0, 0, 0, 1, a)                       # intercept, years, activity, obese, interaction
+gap <- sum(L * coef(lin_m2))
+gap_se <- sqrt(drop(t(L) %*% vcov(lin_m2) %*% L))
+c(gap = gap, low = gap - qt(0.975, df.residual(lin_m2)) * gap_se,
+  high = gap + qt(0.975, df.residual(lin_m2)) * gap_se)
+
+# Robustness of the interaction: HC3 robust standard error (car::hccm)
+se_hc3 <- sqrt(car::hccm(lin_m2, type = "hc3")["phys_activity:obesityobese", "phys_activity:obesityobese"])
+coef(lin_m2)["phys_activity:obesityobese"] + c(-1, 1) * qt(0.975, df.residual(lin_m2)) * se_hc3

@@ -26,6 +26,7 @@ Tick each box. If a box fails, write down what was different and why.
 | Linear: preferred model | Model 2 (partial F test p < 0.001) | | |
 | Linear Model 2: adjusted R² | 0.507 | | |
 | Linear Model 2: activity slope, obese (95% CI) | 4.70 (3.95, 5.44) | | |
+| Linear Model 2: obese minus not obese at mean activity 5.06 (95% CI) | −2.21 (−3.98, −0.44) | | |
 | Logistic: n | 391 (116 poor sleepers, 29.7%) | | |
 | Logistic Model 1: anxiety OR | 1.46 (1.24, 1.74) | | |
 | Logistic Model 1: stress OR | 1.24 (1.05, 1.47) | | |
@@ -59,7 +60,7 @@ Tick each box. If a box fails, write down what was different and why.
 - [ ] R² is the **% of variation in QOL explained**; pseudo-R² is **not** a % of variance explained and is described as modest.
 
 ## Step 5. Check the diagnostics are reported honestly
-- [ ] **Linear:** partial F test of squared terms p = 0.165 (linearity), Shapiro-Wilk p = 0.277, Breusch-Pagan p = 0.853, Durbin-Watson = 2.00. All assumptions **met**.
+- [ ] **Linear:** partial F test of squared terms p = 0.165 (linearity), Shapiro-Wilk p = 0.277, Breusch-Pagan p = 0.853, Durbin-Watson = 2.00. No clear departures from the assumptions (not "all assumptions met").
 - [ ] **Logistic:** Box-Tidwell terms all p > 0.05 (linearity in the logit met); independence by design; Model 1 VIFs all < 3, but the DASS-21 subscales correlate up to r = 0.83 (moderate collinearity). In Model 2, anxiety keeps a VIF of 5.4 even after centring.
 - [ ] **Influence:** Cook's distance, DFBETAS and leverage are counted for both models, and the refit without Cook's-flagged points is reported:
   - Linear: the interaction β moves only from 1.71 to 1.64 (**robust**).
@@ -81,6 +82,10 @@ Tick each box. If a box fails, write down what was different and why.
 | F statistic | 129.3, p < 0.001 | | 103.6, p < 0.001 | | |
 
 **Model comparison:** partial F = 13.97, p < 0.001, so **Model 2 is preferred**.
+
+**Obesity difference at a realistic activity score:** at the mean activity score (5.06), obese workers have 2.21 points lower mean QOL (95% CI 0.44 to 3.98 lower). The coefficient −10.87 is the gap at activity 0, an extrapolation (no non-obese worker scored below 0.9).
+
+**Robustness of the interaction:** HC3 robust 95% CI 0.78 to 2.65; without the 17 Cook's distance flags, 1.64 (0.72 to 2.56). The true simulated value, 1.5, lies inside the main 95% CI (0.81 to 2.61).
 
 **Correct interpretation:** each extra year of work is associated with a 0.21-point lower mean QOL, adjusted for the other covariates. Physical activity is significantly more beneficial for obese workers (4.70, 95% CI 3.95 to 5.44, vs 2.98, 95% CI 2.48 to 3.49, QOL points per activity point).
 
@@ -105,7 +110,7 @@ Tick each box. If a box fails, write down what was different and why.
 **Correct interpretation (Model 1):** each 1-point increase in the anxiety score is associated with 46% higher odds of poor sleep quality, and each 1-point increase in the stress score with 24% higher odds, adjusted for the other covariates. Depression, age, education and chronic illness are not significantly associated with poor sleep quality.
 
 ## Common mistakes to look for
-- Reading the obesity β in linear Model 2 (−10.87) as the gap for **all** workers. It applies only at activity 0, because of the interaction.
+- Reading the obesity β in linear Model 2 (−10.87) as the gap for **all** workers. It applies only at activity 0, because of the interaction. Activity 0 is also outside the non-obese data, so report the gap at the mean activity score instead (−2.21).
 - Calling depression "significant" (p = 0.076) or saying it **protects** against poor sleep. Its OR < 1 comes from collinearity with stress.
 - Calling the anxiety × chronic illness interaction significant (p = 0.218), or interpreting Model 2 main effects as the final result.
 - Reading anxiety's Model 2 OR (1.69) as the effect for **everyone**. With the interaction in the model, it is the effect in retirees **without** chronic illness.
