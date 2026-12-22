@@ -3,7 +3,7 @@
 These rules apply to this folder only. They **override** the root `AGENTS.md`, which is for the hba1c project.
 
 ## Task
-Prof Kim's Statistical Analysis Assignment: two simulated datasets (400 rows each), linear and logistic regression, each without (Model 1) and with (Model 2) the `phys_activity:obesity` interaction. EDA, model checking, influence analysis and interpretation, delivered in a Quarto report.
+Prof Kim's Statistical Analysis Assignment: linear regression of QOL on simulated Dataset 1 (400 rows; Model 2 adds `phys_activity:obesity`) and logistic regression of poor sleep quality on real MPH dissertation data (Dataset 2, n = 391; Model 2 adds `anxiety:chronic`). EDA, model checking, influence analysis and interpretation, delivered in a Quarto report.
 
 ## Group members
 - Dr. Aidil Hasibuan bin Abd Rahman (24203204)
@@ -13,7 +13,8 @@ Prof Kim's Statistical Analysis Assignment: two simulated datasets (400 rows eac
 
 ## Rules
 1. Follow the assignment document part by part (A to E). Section headers in the report match the parts.
-2. Data are simulated with `set.seed(2024)` in `R/01_generate_data.R`. Don't change the seed or parameters without updating `docs/data_generation.md`.
+2. Dataset 1 is simulated with `set.seed(2024)` in `R/01_generate_data.R`. Don't change the seed or parameters without updating `docs/data_generation.md`.
+   Dataset 2 is **real, confidential** participant data in `data/private/` (git-ignored). Never commit, push or publish it, and never print individual rows in the report: show grouped results and diagnostics only. Posit gets the pre-rendered HTML (static manifest).
 3. Packages: tidyverse, gtsummary, broom, corrplot, lmtest, car, performance, plotly, patchwork, knitr, rsconnect.
 4. Every Quarto chunk has a `#| label:`, every figure has a `fig-cap` and every table has a `tbl-cap`.
 5. Interpretation: say "significantly associated" only when p < 0.05; linear regression reports β, logistic regression reports OR (and log-odds).
@@ -22,7 +23,8 @@ Prof Kim's Statistical Analysis Assignment: two simulated datasets (400 rows eac
 
 ## Files
 - `R/01_generate_data.R`, `R/02_linear_analysis.R`, `R/03_logistic_analysis.R`
-- `data/dataset1_linear.csv`, `data/dataset2_logistic.csv`
+- `data/dataset1_linear.csv` (simulated); `data/private/` (real Dataset 2, git-ignored)
+- `R/00_prepare_sleep_data.R`: cleans the private survey export into `data/private/dataset2_sleep.csv`
 - `docs/data_generation.md`
 - `regression_assignment.qmd`: the submission
 - `references.bib`, `manifest.json`

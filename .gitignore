@@ -15,3 +15,6 @@ analysis/.quarto/
 
 # Local preview config
 .claude/launch.json
+
+# Private MPH dissertation data (real participants, not shared publicly)
+regression-analysis-assignment/data/private/

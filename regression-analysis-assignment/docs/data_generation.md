@@ -1,6 +1,6 @@
 # Data Generation Process
 
-This document explains how the two simulated datasets were made (Part A of the assignment).
+This document explains how the data for Part A were obtained. Dataset 1 (linear regression) is simulated. Dataset 2 (logistic regression) is **real MPH dissertation data**, replacing the simulated dataset the brief describes.
 
 ## Tool
 - **Generative AI:** Claude (Anthropic) drafted the R simulation code from the assignment specification.
@@ -9,9 +9,9 @@ This document explains how the two simulated datasets were made (Part A of the a
 - **Reproducibility:** `set.seed(2024)`. Running the script always gives the same data.
 
 ## Prompt summary given to the AI
-> Simulate two datasets of 400 observations in R. Dataset 1: continuous outcome `qol` (0-100). Dataset 2: binary outcome `depression` ("depressed" / "not depressed"). Covariates in both: `years_working` (0-40), `phys_activity` (0-10), `obesity` ("obese" / "not obese"). Include a `phys_activity × obesity` interaction. Use realistic, justified parameters and keep the code simple and commented.
+> Simulate a dataset of 400 observations in R with a continuous outcome `qol` (0-100) and covariates `years_working` (0-40), `phys_activity` (0-10) and `obesity` ("obese" / "not obese"). Include a `phys_activity × obesity` interaction. Use realistic, justified parameters and keep the code simple and commented.
 
-## Covariates (same recipe, generated separately for each dataset)
+## Covariates
 
 | Variable | Distribution | Reason |
 |---|---|---|
@@ -35,36 +35,37 @@ qol = 55 − 0.25·years_working + 3·phys_activity − 10·obese + 1.5·phys_ac
 | phys_activity × obese | +1.5 | Activity helps obese workers **more** (4.5 points per activity point) |
 | Residual SD | 8 | Moderate noise, so R² is about 0.5 (realistic for health data) |
 
-## Dataset 2: logistic regression (`data/dataset2_logistic.csv`)
+## Dataset 2: logistic regression (real data, kept private)
 
-```
-logit(P(depressed)) = −0.5 + 0.03·years_working − 0.30·phys_activity + 1.2·obese − 0.25·phys_activity·obese
-depression ~ Bernoulli(P)
-```
+- **Source:** MPH dissertation of Dr. Madiihah binti Mohamad Nasriff, *Poor sleep quality among government retirees in Kelantan*.
+- **Design:** cross-sectional; self-administered online questionnaire; availability sampling; January to June 2026; n = 391.
+- **Instruments:** PSQI (Malay version) and DASS-21.
+- **Ethics:** JEPeM USM (USM/JEPeM/KK/25110969); NMRR ID-25-03756-YLH.
+- **Privacy:** the raw export (`data/private/DATA MPH final (version 1).xlsx`) and the cleaned file (`data/private/dataset2_sleep.csv`) are git-ignored and **not** in the public repository. Data are available from the authors on request.
+- **Cleaning script:** `R/00_prepare_sleep_data.R` selects the analysis variables and recodes them as in the dissertation.
 
-| Parameter | Value (log-odds) | OR | Meaning |
-|---|---|---|---|
-| Intercept | −0.5 | 0.61 | Baseline odds |
-| years_working | 0.03 | 1.03 | Odds rise about 3% per year worked |
-| phys_activity | −0.30 | 0.74 | Odds fall 26% per activity point (non-obese) |
-| obese | 1.2 | 3.3 | Obese workers have higher odds at zero activity |
-| phys_activity × obese | −0.25 | 0.78 | Activity is **more protective** in obese workers (OR 0.58 per point) |
+| Column | Type | Coding |
+|---|---|---|
+| `poor_sleep` | factor | "good" (PSQI 0-5, reference), "poor" (PSQI > 5) |
+| `age` | numeric | years |
+| `education` | factor | "certificate and below" (reference), "diploma and above" |
+| `chronic` | factor | chronic non-communicable disease: "no" (reference), "yes" |
+| `depression`, `anxiety`, `stress` | numeric | DASS-21 subscale scores |
 
-The overall prevalence of depression is about 22%, which is plausible for a working population.
+Result: 116 of 391 (29.7%) have poor sleep quality; no missing values.
 
-## Output data dictionary
+## Dataset 1 data dictionary
 
 | Column | Type | Values |
 |---|---|---|
 | `id` | integer | 1-400 |
-| `qol` (Dataset 1) | numeric | 0-100 |
-| `depression` (Dataset 2) | factor | "not depressed" (reference), "depressed" |
+| `qol` | numeric | 0-100 |
 | `years_working` | numeric | 0-40 |
 | `phys_activity` | numeric | 0-10 |
 | `obesity` | factor | "not obese" (reference), "obese" |
 
 ## Checks performed
 - All ranges are within the specification (see `summary()` output in the script).
-- Obesity: 31% (Dataset 1) and 34% (Dataset 2). Depression: 22%.
-- The fitted models recover the true parameters: every 95% CI contains the true value (report, Table 7).
+- Obesity: 31%.
+- The fitted models recover the true parameters: every 95% CI contains the true value (report, recovery table in Part C).
 - Design choice: the activity values kept within 0-10 create small spikes at 0 and 10. This is acceptable and is noted in the report.

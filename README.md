@@ -6,7 +6,7 @@
 |---|---|
 | Quarto report (Parts A to E) | `regression-analysis-assignment/regression_assignment.qmd` (+ rendered `.html`) |
 | R scripts | `regression-analysis-assignment/R/` |
-| Raw data | `regression-analysis-assignment/data/` |
+| Raw data | `regression-analysis-assignment/data/` (Dataset 1, simulated; Dataset 2 is real MPH data, kept private, available on request) |
 | Data generation documentation | `regression-analysis-assignment/docs/data_generation.md` |
 
 **Group members:** Dr. Aidil Hasibuan bin Abd Rahman (24203204), Dr. Amalina binti Anuar (24203205), Dr. Yazreen Najihah binti Mohd Nor (24203206), Dr. Madiihah binti Mohamad Nasriff (24203199)

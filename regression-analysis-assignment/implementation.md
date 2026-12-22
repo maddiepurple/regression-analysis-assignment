@@ -133,3 +133,15 @@ Checks in the script: ranges, % obese, % depressed, and that the true parameters
 - Repo: rename the existing repo to regression-analysis-assignment; the assignment lives in this subfolder
 - Interaction story: activity helps obese people **more** (linear +1.5, logistic −0.25)
 - Interactive plotly interaction plots: **yes**
+
+## Update: Dataset 2 replaced with real MPH data
+
+At the user's request, the logistic part now uses real data from the MPH dissertation *Poor sleep quality among government retirees in Kelantan* (n = 391). The linear part (Dataset 1) is unchanged. The simulated Dataset 2 plan above is superseded.
+
+- **Outcome:** `poor_sleep` (global PSQI > 5 = poor; good = reference).
+- **Model 1:** `poor_sleep ~ age + education + chronic + depression + anxiety + stress` (the dissertation's candidate variables).
+- **Model 2:** Model 1 + `anxiety:chronic` (continuous × binary interaction, as in the brief).
+- **Privacy:** raw and cleaned data live in `data/private/` (git-ignored). The repo has the cleaning script `R/00_prepare_sleep_data.R`, and the data are available on request. The report shows no individual rows.
+- **Part A** explains the change, the source, ethics approvals (JEPeM, NMRR) and the variable coding.
+- **Posit:** the manifest is static (pre-rendered HTML), because Posit can't re-render without the private data.
+- **Result:** Model 1 is preferred (LR test p = 0.20). Anxiety and stress are significant; the interaction is not.

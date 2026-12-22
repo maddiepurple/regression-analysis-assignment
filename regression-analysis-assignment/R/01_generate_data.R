@@ -1,9 +1,9 @@
 # =============================================================================
 # 01_generate_data.R
-# Part A: simulate two datasets (400 observations each)
-#   Dataset 1 -> linear regression   (outcome: qol, 0-100)
-#   Dataset 2 -> logistic regression (outcome: depression, yes/no)
-# Both include a phys_activity x obesity interaction.
+# Part A: simulate Dataset 1 (400 observations) for linear regression
+#   outcome: qol (0-100), with a phys_activity x obesity interaction
+# (Dataset 2 for logistic regression uses real MPH dissertation data instead:
+#  see R/00_prepare_sleep_data.R)
 # Code drafted with generative AI (Claude, Anthropic) and checked by the group.
 # =============================================================================
 
@@ -14,7 +14,7 @@ set.seed(2024)   # makes the simulation reproducible
 n <- 400
 
 # -----------------------------------------------------------------------------
-# Helper: simulate the three covariates (same recipe for both datasets)
+# Helper: simulate the three covariates
 # -----------------------------------------------------------------------------
 make_covariates <- function(n) {
   tibble(
@@ -57,39 +57,12 @@ dataset1 <- make_covariates(n) %>%
   select(id, qol, years_working, phys_activity, obesity)
 
 # -----------------------------------------------------------------------------
-# Dataset 2: logistic regression
-# True model (log-odds of depression):
-#   logit(p) = -0.5 + 0.03*years - 0.30*activity + 1.2*obese - 0.25*activity*obese
-# Story: activity lowers the odds of depression, and more strongly in obese people.
-# -----------------------------------------------------------------------------
-true_logistic <- c(intercept = -0.5, years_working = 0.03, phys_activity = -0.30,
-                   obese = 1.2, interaction = -0.25)
-
-dataset2 <- make_covariates(n) %>%
-  mutate(
-    obese = as.numeric(obesity == "obese"),
-    log_odds = true_logistic["intercept"] +
-      true_logistic["years_working"] * years_working +
-      true_logistic["phys_activity"] * phys_activity +
-      true_logistic["obese"] * obese +
-      true_logistic["interaction"] * phys_activity * obese,
-    depression = if_else(rbinom(n, 1, plogis(log_odds)) == 1,
-                         "depressed", "not depressed"),
-    depression = factor(depression, levels = c("not depressed", "depressed"))
-  ) %>%
-  mutate(id = row_number(), .before = 1) %>%
-  select(id, depression, years_working, phys_activity, obesity)
-
-# -----------------------------------------------------------------------------
 # Quick checks: ranges and proportions match the specification
 # -----------------------------------------------------------------------------
 summary(dataset1)
-summary(dataset2)
 prop.table(table(dataset1$obesity))
-prop.table(table(dataset2$depression))
 
 # -----------------------------------------------------------------------------
 # Save raw data
 # -----------------------------------------------------------------------------
 write_csv(dataset1, here("data", "dataset1_linear.csv"))
-write_csv(dataset2, here("data", "dataset2_logistic.csv"))

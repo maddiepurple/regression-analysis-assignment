@@ -1,6 +1,6 @@
 ---
 title: "Statistical Analysis Assignment: Linear and Logistic Regression with Interaction"
-subtitle: "Quality of life and depression by years working, physical activity and obesity (simulated data)"
+subtitle: "Quality of life among workers (simulated data) and poor sleep quality among government retirees in Kelantan (MPH dissertation data)"
 author:
   - name: "Dr. Aidil Hasibuan bin Abd Rahman (24203204)"
   - name: "Dr. Amalina binti Anuar (24203205)"
@@ -38,12 +38,12 @@ bibliography: references.bib
 
 # Introduction {.unnumbered}
 
-This report uses two simulated datasets of 400 workers each. We study how **years working**, **physical activity** and **obesity** relate to:
+This report has two analyses:
 
-1. **Quality of life (QOL)**, a continuous score from 0 to 100, using multiple linear regression (Dataset 1).
-2. **Depression**, a binary outcome, using multiple logistic regression (Dataset 2).
+1. **Quality of life (QOL)** of 400 workers, a continuous score from 0 to 100, analysed with multiple linear regression (Dataset 1, **simulated**). Covariates are years working, physical activity and obesity, and Model 2 adds the **physical activity × obesity** interaction.
+2. **Poor sleep quality** (global PSQI > 5) among 391 government retirees in Kelantan, analysed with multiple logistic regression (Dataset 2, **real data** from an MPH dissertation). Covariates are age, education, chronic illness and the DASS-21 depression, anxiety and stress scores, and Model 2 adds the **anxiety × chronic illness** interaction.
 
-For each outcome we fit a main-effects model (Model 1) and a model that adds the **physical activity × obesity interaction** (Model 2). The interaction asks whether the benefit of physical activity differs between obese and non-obese workers. Methods follow the course texts [@musa2024; @katz2011; @kleinbaum2010; @hosmer2013].
+Each outcome has a main-effects model (Model 1) and a model with one interaction (Model 2). Methods follow the course texts [@musa2024; @katz2011; @kleinbaum2010; @hosmer2013].
 
 ```{r}
 #| label: setup
@@ -64,13 +64,14 @@ library(knitr)       # simple tables
 theme_set(theme_minimal(base_size = 12))
 options(knitr.kable.NA = "")   # show empty cells instead of NA
 obesity_colours <- c("not obese" = "#2C7FB8", "obese" = "#D95F0E")
+chronic_colours <- c("no" = "#1B9E77", "yes" = "#7570B3")
 ```
 
 # Part A: Data Generation
 
-## Approach
+## Dataset 1 (linear regression): simulated
 
-Both datasets were simulated in R with the generative AI tool **Claude (Anthropic)**, which drafted the code. The group then reviewed, ran and checked it. The full script is `R/01_generate_data.R` and the reasoning is documented in `docs/data_generation.md`. A fixed seed (`set.seed(2024)`) makes the data reproducible.
+Dataset 1 was simulated in R with the generative AI tool **Claude (Anthropic)**, which drafted the code. The group then reviewed, ran and checked it. The full script is `R/01_generate_data.R` and the reasoning is documented in `docs/data_generation.md`. A fixed seed (`set.seed(2024)`) makes the data reproducible.
 
 ```{r}
 #| label: generate-data
@@ -79,11 +80,9 @@ Both datasets were simulated in R with the generative AI tool **Claude (Anthropi
 source(here("R", "01_generate_data.R"), echo = FALSE)
 ```
 
-## Parameters and justification
-
 ```{r}
 #| label: tbl-covariate-recipe
-#| tbl-cap: "How the covariates were simulated (same recipe for both datasets)"
+#| tbl-cap: "How the Dataset 1 covariates were simulated"
 
 tribble(
   ~Variable, ~Simulation, ~Justification,
@@ -96,38 +95,75 @@ tribble(
 
 ```{r}
 #| label: tbl-true-parameters
-#| tbl-cap: "True parameters used to generate the outcomes"
+#| tbl-cap: "True parameters used to generate QOL in Dataset 1"
 
 tibble(
   Term = c("Intercept", "years_working", "phys_activity", "obese",
            "phys_activity x obese", "Residual SD"),
-  `Dataset 1: QOL (linear, beta)` = c(55, -0.25, 3, -10, 1.5, 8),
-  `Dataset 2: depression (log-odds)` = c(-0.5, 0.03, -0.30, 1.2, -0.25, NA)
+  `True beta` = c(55, -0.25, 3, -10, 1.5, 8)
 ) %>%
   kable()
 ```
 
-The designed **story**:
+The designed **story**: each extra year of work slightly lowers QOL, and physical activity raises it. Obese workers start with a lower QOL, but the QOL gain per activity point is **larger** for them (positive interaction). QOL is kept within 0-100.
 
-- **QOL:** each extra year of work slightly lowers QOL, and physical activity raises it. Obese workers start with a lower QOL, but the QOL gain per activity point is **larger** for them (positive interaction). QOL is kept within 0-100.
-- **Depression:** longer working years slightly raise the odds of depression and activity lowers them. Obesity raises the odds, but activity is **more protective** in obese workers (negative interaction on the log-odds scale).
+## Dataset 2 (logistic regression): real MPH dissertation data
+
+**Change from the brief.** The brief asks for a second simulated dataset. We used **real data** instead, from the MPH dissertation of one group member (Dr. Madiihah binti Mohamad Nasriff): *Poor sleep quality among government retirees in Kelantan*. This applies logistic regression to a genuine public health question.
+
+- **Design:** cross-sectional; self-administered online questionnaire; availability sampling of government retirees in Kelantan, January to June 2026; n = 391.
+- **Instruments:** sociodemographic and health proforma, the Pittsburgh Sleep Quality Index (PSQI, Malay version) and the Depression Anxiety Stress Scale-21 (DASS-21).
+- **Ethics:** approved by JEPeM USM (USM/JEPeM/KK/25110969) and registered with NMRR (NMRR ID-25-03756-YLH). Responses were anonymous.
+- **Confidentiality:** the raw data are **not** in the public repository. The cleaning script (`R/00_prepare_sleep_data.R`) is included, and the data are available from the authors on request. This report shows grouped results only.
+
+```{r}
+#| label: prepare-sleep-data
+#| code-summary: "Prepare Dataset 2 from the raw survey export (private file)"
+
+source(here("R", "00_prepare_sleep_data.R"), echo = FALSE)
+```
+
+```{r}
+#| label: tbl-sleep-coding
+#| tbl-cap: "Dataset 2 variables and coding (as in the dissertation)"
+
+tribble(
+  ~Variable, ~Type, ~Coding,
+  "poor_sleep (outcome)", "Binary", "poor = global PSQI > 5; good = PSQI 0-5 (reference)",
+  "age", "Numerical", "Years",
+  "education", "Binary", "certificate and below (reference) vs diploma and above",
+  "chronic", "Binary", "Presence of a chronic non-communicable disease: no (reference) vs yes",
+  "depression", "Numerical", "DASS-21 depression subscale score",
+  "anxiety", "Numerical", "DASS-21 anxiety subscale score",
+  "stress", "Numerical", "DASS-21 stress subscale score"
+) %>%
+  kable()
+```
+
+The covariates are the candidate variables the dissertation entered into multiple logistic regression: those with p < 0.25 in simple logistic regression (education, depression, anxiety, stress) plus clinically important variables (age, chronic illness) [@bursac2008; @hosmer2013]. The interaction **anxiety × chronic illness** mirrors the brief (a continuous × binary interaction). It asks whether the effect of anxiety on sleep differs between retirees with and without chronic illness.
 
 ```{r}
 #| label: load-data
-#| code-summary: "Read the saved raw data"
+#| code-summary: "Read both analysis datasets"
 
 dataset1 <- read_csv(here("data", "dataset1_linear.csv"), show_col_types = FALSE) %>%
   mutate(obesity = factor(obesity, levels = c("not obese", "obese")))
 
-dataset2 <- read_csv(here("data", "dataset2_logistic.csv"), show_col_types = FALSE) %>%
-  mutate(obesity = factor(obesity, levels = c("not obese", "obese")),
-         depression = factor(depression, levels = c("not depressed", "depressed")))
+dataset2 <- read_csv(here("data", "private", "dataset2_sleep.csv"), show_col_types = FALSE) %>%
+  mutate(poor_sleep = factor(poor_sleep, levels = c("good", "poor")),
+         education = factor(education, levels = c("certificate and below", "diploma and above")),
+         chronic = factor(chronic, levels = c("no", "yes"))) %>%
+  select(poor_sleep, age, education, chronic, depression, anxiety, stress)
 
 glimpse(dataset1)
-glimpse(dataset2)
+
+# Dataset 2: variable names and types only (no individual values shown)
+tibble(variable = names(dataset2),
+       type = map_chr(dataset2, ~ class(.x)[1]),
+       n = nrow(dataset2))
 ```
 
-Both datasets have `r nrow(dataset1)` observations and no missing values. In Dataset 1, `r round(mean(dataset1$obesity == "obese") * 100, 1)`% are obese and QOL ranges from `r min(dataset1$qol)` to `r max(dataset1$qol)`. In Dataset 2, `r round(mean(dataset2$obesity == "obese") * 100, 1)`% are obese and `r round(mean(dataset2$depression == "depressed") * 100, 1)`% are depressed.
+Dataset 1 has `r nrow(dataset1)` observations and no missing values. `r round(mean(dataset1$obesity == "obese") * 100, 1)`% are obese and QOL ranges from `r min(dataset1$qol)` to `r max(dataset1$qol)`. Dataset 2 has `r nrow(dataset2)` retirees with no missing values. `r sum(dataset2$poor_sleep == "poor")` (`r round(mean(dataset2$poor_sleep == "poor") * 100, 1)`%) have poor sleep quality, matching the dissertation.
 
 # Part B: Exploratory Data Analysis
 
@@ -157,27 +193,32 @@ dataset1 %>%
 
 ```{r}
 #| label: tbl-summary-d2
-#| tbl-cap: "Dataset 2 (logistic): summary statistics overall and by depression status"
+#| tbl-cap: "Dataset 2 (logistic): summary statistics overall and by sleep quality"
+
+sleep_labels <- list(age ~ "Age (years)",
+                     education ~ "Education level",
+                     chronic ~ "Chronic illness",
+                     depression ~ "Depression score (DASS-21)",
+                     anxiety ~ "Anxiety score (DASS-21)",
+                     stress ~ "Stress score (DASS-21)")
 
 dataset2 %>%
-  select(-id) %>%
   tbl_summary(
-    by = depression,
+    by = poor_sleep,
     type = all_continuous() ~ "continuous2",
     statistic = list(
       all_continuous() ~ c("{mean} ({sd})", "{median} ({p25}, {p75})"),
       all_categorical() ~ "{n} ({p}%)"
     ),
-    label = list(years_working ~ "Years working",
-                 phys_activity ~ "Physical activity score (0-10)",
-                 obesity ~ "Obesity")
+    label = sleep_labels
   ) %>%
   add_overall() %>%
+  modify_spanning_header(c("stat_1", "stat_2") ~ "**Sleep quality**") %>%
   modify_header(label = "**Variable**") %>%
   as_gt()
 ```
 
-Continuous variables are reported as mean (SD) and median (IQR), and categorical variables as n (%). In Dataset 1, obese workers are less physically active and have lower QOL. In Dataset 2, depressed workers are less active, have worked longer and are more often obese.
+Continuous variables are reported as mean (SD) and median (IQR), and categorical variables as n (%). In Dataset 1, obese workers are less physically active and have lower QOL. In Dataset 2, poor sleepers have clearly higher depression, anxiety and stress scores. Age, education and chronic illness differ little between the groups. The DASS-21 scores are low on average, with medians of 0 to 1.
 
 ## Histograms of continuous variables
 
@@ -196,18 +237,18 @@ dataset1 %>%
 
 ```{r}
 #| label: fig-hist-d2
-#| fig-cap: "Dataset 2: distributions of continuous variables"
+#| fig-cap: "Dataset 2: distributions of age and the DASS-21 scores"
 
 dataset2 %>%
-  select(years_working, phys_activity) %>%
+  select(age, depression, anxiety, stress) %>%
   pivot_longer(everything()) %>%
   ggplot(aes(value)) +
-  geom_histogram(bins = 25, fill = "#2C7FB8", colour = "white") +
+  geom_histogram(bins = 20, fill = "#2C7FB8", colour = "white") +
   facet_wrap(~ name, scales = "free") +
   labs(x = NULL, y = "Count")
 ```
 
-QOL is roughly symmetric and bell-shaped. Years working is flat (uniform), as designed. Physical activity is bell-shaped with small spikes at 0 and 10, where values were kept within the 0-10 range.
+QOL is roughly symmetric and bell-shaped. Years working is flat (uniform), as designed. Physical activity is bell-shaped with small spikes at 0 and 10, where values were kept within the 0-10 range. In Dataset 2, age is roughly symmetric (mostly 55-75 years). The three DASS-21 scores are strongly **right-skewed**, with many zeros, as expected in a community sample with low psychological distress.
 
 ## Box plots of continuous variables by categorical variables
 
@@ -226,27 +267,28 @@ dataset1 %>%
 
 ```{r}
 #| label: fig-box-d2
-#| fig-cap: "Dataset 2: continuous variables by depression status and by obesity status"
+#| fig-cap: "Dataset 2: age and DASS-21 scores by sleep quality and by chronic illness"
+#| fig-height: 7
 
-p_dep <- dataset2 %>%
-  pivot_longer(c(years_working, phys_activity)) %>%
-  ggplot(aes(depression, value, fill = depression)) +
+p_sleep <- dataset2 %>%
+  pivot_longer(c(age, depression, anxiety, stress)) %>%
+  ggplot(aes(poor_sleep, value, fill = poor_sleep)) +
   geom_boxplot(alpha = 0.7, show.legend = FALSE) +
-  facet_wrap(~ name, scales = "free_y") +
-  labs(x = NULL, y = NULL, title = "By depression")
+  facet_wrap(~ name, scales = "free_y", nrow = 1) +
+  labs(x = "Sleep quality", y = NULL, title = "By sleep quality")
 
-p_obe <- dataset2 %>%
-  pivot_longer(c(years_working, phys_activity)) %>%
-  ggplot(aes(obesity, value, fill = obesity)) +
+p_chronic <- dataset2 %>%
+  pivot_longer(c(age, depression, anxiety, stress)) %>%
+  ggplot(aes(chronic, value, fill = chronic)) +
   geom_boxplot(alpha = 0.7, show.legend = FALSE) +
-  scale_fill_manual(values = obesity_colours) +
-  facet_wrap(~ name, scales = "free_y") +
-  labs(x = NULL, y = NULL, title = "By obesity")
+  scale_fill_manual(values = chronic_colours) +
+  facet_wrap(~ name, scales = "free_y", nrow = 1) +
+  labs(x = "Chronic illness", y = NULL, title = "By chronic illness")
 
-p_dep / p_obe
+p_sleep / p_chronic
 ```
 
-Obese workers have lower QOL and lower activity scores. Years working is similar between groups. Depressed workers have lower activity and slightly more years working.
+Obese workers have lower QOL and lower activity scores. Years working is similar between groups. Poor sleepers have higher DASS-21 scores and a similar age. Retirees with chronic illness are slightly older (mean `r round(mean(dataset2$age[dataset2$chronic == "yes"]), 1)` vs `r round(mean(dataset2$age[dataset2$chronic == "no"]), 1)` years) and have slightly higher DASS-21 scores.
 
 ## Scatter plots between continuous variables
 
@@ -272,45 +314,61 @@ s1 + s2 + plot_layout(guides = "collect")
 
 ```{r}
 #| label: fig-scatter-covariates
-#| fig-cap: "Years working against physical activity in both datasets (checks the covariates are unrelated)"
+#| fig-cap: "Dataset 1: years working against physical activity (checks the covariates are unrelated)"
 #| fig-height: 4
 
-bind_rows(`Dataset 1` = dataset1, `Dataset 2` = dataset2, .id = "dataset") %>%
-  ggplot(aes(years_working, phys_activity)) +
+ggplot(dataset1, aes(years_working, phys_activity)) +
   geom_point(alpha = 0.4) +
   geom_smooth(method = "lm", se = FALSE, colour = "black") +
-  facet_wrap(~ dataset) +
   labs(x = "Years working", y = "Physical activity")
 ```
 
-QOL rises clearly with physical activity and falls slightly with years working. The activity line is **steeper for obese workers**, an early visual hint of the interaction. Years working and activity are unrelated.
+```{r}
+#| label: fig-scatter-d2
+#| fig-cap: "Dataset 2: pairwise scatter plots of the DASS-21 scores and age, coloured by sleep quality (points jittered because scores are integers)"
+#| fig-height: 7
+
+pairs_d2 <- list(c("depression", "anxiety"), c("depression", "stress"),
+                 c("anxiety", "stress"), c("age", "anxiety"))
+
+map(pairs_d2, function(v) {
+  ggplot(dataset2, aes(.data[[v[1]]], .data[[v[2]]], colour = poor_sleep)) +
+    geom_jitter(alpha = 0.5, width = 0.2, height = 0.2) +
+    geom_smooth(aes(group = 1), method = "lm", se = FALSE, colour = "black")
+}) %>%
+  wrap_plots(ncol = 2, guides = "collect")
+```
+
+QOL rises clearly with physical activity and falls slightly with years working. The activity line is **steeper for obese workers**, an early visual hint of the interaction. Years working and activity are unrelated. In Dataset 2, the three DASS-21 scores rise together strongly, and poor sleepers cluster at higher scores. Age is unrelated to anxiety.
 
 ## Bar plots of categorical variables
 
 ```{r}
 #| label: fig-bar
-#| fig-cap: "Categorical variables: obesity (both datasets) and depression (Dataset 2)"
+#| fig-cap: "Categorical variables: obesity (Dataset 1); sleep quality, education and chronic illness (Dataset 2)"
 #| fig-height: 4
 
 b1 <- ggplot(dataset1, aes(obesity, fill = obesity)) +
   geom_bar(show.legend = FALSE) +
   scale_fill_manual(values = obesity_colours) +
-  labs(title = "Dataset 1: obesity", x = NULL, y = "Count")
+  labs(title = "D1: obesity", x = NULL, y = "Count")
 
-b2 <- ggplot(dataset2, aes(obesity, fill = obesity)) +
+b2 <- ggplot(dataset2, aes(poor_sleep, fill = poor_sleep)) +
   geom_bar(show.legend = FALSE) +
-  scale_fill_manual(values = obesity_colours) +
-  labs(title = "Dataset 2: obesity", x = NULL, y = "Count")
+  labs(title = "D2: sleep quality", x = NULL, y = "Count")
 
-b3 <- ggplot(dataset2, aes(depression, fill = obesity)) +
-  geom_bar(position = "dodge") +
-  scale_fill_manual(values = obesity_colours) +
-  labs(title = "Dataset 2: depression by obesity", x = NULL, y = "Count")
+b3 <- dataset2 %>%
+  pivot_longer(c(education, chronic)) %>%
+  ggplot(aes(value, fill = poor_sleep)) +
+  geom_bar(position = "fill") +
+  facet_wrap(~ name, scales = "free_x") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(title = "D2: % poor sleep by group", x = NULL, y = "Proportion", fill = "Sleep")
 
-b1 + b2 + b3 + plot_layout(widths = c(1, 1, 1.6))
+b1 + b2 + b3 + plot_layout(widths = c(1, 1, 2.2))
 ```
 
-About one-third of workers are obese in both datasets. Depression is more common among obese workers.
+About one-third of workers in Dataset 1 are obese. In Dataset 2, about 30% of retirees sleep poorly. Poor sleep is somewhat more common among retirees with lower education (`r scales::percent(mean(dataset2$poor_sleep[dataset2$education == "certificate and below"] == "poor"), 0.1)` vs `r scales::percent(mean(dataset2$poor_sleep[dataset2$education == "diploma and above"] == "poor"), 0.1)`) and similar by chronic illness (`r scales::percent(mean(dataset2$poor_sleep[dataset2$chronic == "yes"] == "poor"), 0.1)` with vs `r scales::percent(mean(dataset2$poor_sleep[dataset2$chronic == "no"] == "poor"), 0.1)` without).
 
 ## Correlation matrices
 
@@ -320,7 +378,7 @@ About one-third of workers are obese in both datasets. Depression is more common
 #| fig-height: 4.5
 
 cor1 <- cor(dataset1 %>% select(qol, years_working, phys_activity))
-cor2 <- cor(dataset2 %>% select(years_working, phys_activity))
+cor2 <- cor(dataset2 %>% select(age, depression, anxiety, stress))
 
 par(mfrow = c(1, 2))
 corrplot(cor1, method = "number", type = "upper", tl.col = "black")
@@ -328,7 +386,9 @@ corrplot(cor2, method = "number", type = "upper", tl.col = "black")
 par(mfrow = c(1, 1))
 ```
 
-QOL correlates strongly with physical activity (r = `r round(cor1["qol", "phys_activity"], 2)`) and weakly and negatively with years working (r = `r round(cor1["qol", "years_working"], 2)`). The two covariates are nearly uncorrelated (r = `r round(cor1["years_working", "phys_activity"], 2)` and `r round(cor2["years_working", "phys_activity"], 2)`), so collinearity between main effects is not expected.
+In Dataset 1, QOL correlates strongly with physical activity (r = `r round(cor1["qol", "phys_activity"], 2)`) and weakly and negatively with years working (r = `r round(cor1["qol", "years_working"], 2)`). The two covariates are nearly uncorrelated (r = `r round(cor1["years_working", "phys_activity"], 2)`).
+
+In Dataset 2, the DASS-21 scores are **highly correlated**: depression-stress r = `r round(cor2["depression", "stress"], 2)`, anxiety-stress r = `r round(cor2["anxiety", "stress"], 2)` and depression-anxiety r = `r round(cor2["depression", "anxiety"], 2)`. All exceed 0.7, so **multicollinearity must be checked** when all three are in the same model. Age is unrelated to them.
 
 # Part C: Regression Analysis
 
@@ -367,9 +427,10 @@ The partial F test gives F = `r round(lin_anova$F[2], 2)` and p = `r signif(lin_
 ```{r}
 #| label: fit-logistic
 
-log_m1 <- glm(depression ~ years_working + phys_activity + obesity,
+log_m1 <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + stress,
               family = binomial, data = dataset2)
-log_m2 <- glm(depression ~ years_working + phys_activity + obesity + phys_activity:obesity,
+log_m2 <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + stress +
+                anxiety:chronic,
               family = binomial, data = dataset2)
 
 tidy(log_m1, conf.int = TRUE, exponentiate = TRUE)
@@ -385,7 +446,7 @@ tidy(log_m2, conf.int = TRUE, exponentiate = TRUE)
 log_lrt <- anova(log_m1, log_m2, test = "Chisq")
 
 tibble(
-  Model = c("Model 1 (main effects)", "Model 2 (+ interaction)"),
+  Model = c("Model 1 (main effects)", "Model 2 (+ anxiety x chronic illness)"),
   Deviance = c(deviance(log_m1), deviance(log_m2)),
   AIC = c(AIC(log_m1), AIC(log_m2)),
   `McFadden R2` = c(r2_mcfadden(log_m1)$R2, r2_mcfadden(log_m2)$R2),
@@ -395,34 +456,34 @@ tibble(
   kable(digits = 4)
 ```
 
-The likelihood ratio test gives χ² = `r round(log_lrt$Deviance[2], 2)` on 1 df, p = `r signif(log_lrt$"Pr(>Chi)"[2], 3)`. AIC falls from `r round(AIC(log_m1), 1)` to `r round(AIC(log_m2), 1)`. The interaction improves the fit, but only just: the evidence is **modest**, with p close to 0.05. Model 2 is preferred on both the LR test and AIC.
+The likelihood ratio test gives χ² = `r round(log_lrt$Deviance[2], 2)` on 1 df, p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`. AIC **rises** from `r round(AIC(log_m1), 1)` to `r round(AIC(log_m2), 1)`. Adding the interaction does **not** improve the model, so **Model 1 (main effects) is preferred** for interpretation.
 
-## Extra insight: are the true parameters recovered?
+## Extra insights
 
-Because the data are simulated, we know the true values and can check how well each model recovers them.
+### Linear: are the true parameters recovered?
+
+Because Dataset 1 is simulated, we know the true values and can check how well the linear model recovers them.
 
 ```{r}
 #| label: tbl-recovery
-#| tbl-cap: "Estimated vs true coefficients in Model 2 (linear: beta; logistic: log-odds)"
+#| tbl-cap: "Linear Model 2: estimated vs true coefficients"
 
-truth <- tibble(
+tibble(
   term = names(coef(lin_m2)),
-  true_linear = c(55, -0.25, 3, -10, 1.5),
-  true_logistic = c(-0.5, 0.03, -0.30, 1.2, -0.25)
-)
-
-truth %>%
-  mutate(est_linear = coef(lin_m2),
-         ci_linear_covers = true_linear >= confint(lin_m2)[, 1] & true_linear <= confint(lin_m2)[, 2],
-         est_logistic = coef(log_m2),
-         ci_logistic_covers = true_logistic >= confint.default(log_m2)[, 1] &
-           true_logistic <= confint.default(log_m2)[, 2]) %>%
-  select(term, true_linear, est_linear, ci_linear_covers,
-         true_logistic, est_logistic, ci_logistic_covers) %>%
+  true_beta = c(55, -0.25, 3, -10, 1.5),
+  estimate = coef(lin_m2),
+  ci_low = confint(lin_m2)[, 1],
+  ci_high = confint(lin_m2)[, 2]
+) %>%
+  mutate(ci_covers_truth = true_beta >= ci_low & true_beta <= ci_high) %>%
   kable(digits = 3)
 ```
 
-Every 95% confidence interval contains the true value. The linear estimates are close to the truth. The logistic estimates are less precise (wider intervals), as expected for a binary outcome with only `r sum(dataset2$depression == "depressed")` events.
+Every 95% confidence interval contains the true value, and the estimates are close to the truth.
+
+### Logistic: comparison with the dissertation's final model
+
+The dissertation's final model, built with backward LR selection, kept **anxiety** (adjusted OR 1.41) and **stress** (adjusted OR 1.13, p = 0.066). Our Model 1 also adjusts for depression, age, education and chronic illness. Anxiety stays the strongest factor, and stress becomes significant. Adjusting for depression changes the stress estimate because the two are highly correlated (r = `r round(cor2["depression", "stress"], 2)`). Part D discusses this collinearity.
 
 # Part D: Model Checking
 
@@ -485,60 +546,73 @@ tibble(
 
 ### Linearity in the logit
 
-We use the **Box-Tidwell** approach: add an x·log(x) term for each continuous covariate. A significant term means the logit is not linear in that covariate. Because both covariates contain zeros, 1 was added before taking logs.
+We use the **Box-Tidwell** approach: add an x·log(x) term for each continuous covariate. A significant term means the logit is not linear in that covariate. Because the DASS-21 scores contain zeros, 1 was added before taking logs.
 
 ```{r}
 #| label: tbl-box-tidwell
 #| tbl-cap: "Box-Tidwell test for linearity in the logit (Model 2 plus x log x terms)"
 
-bt_model <- glm(depression ~ years_working + phys_activity + obesity + phys_activity:obesity +
-                  I((years_working + 1) * log(years_working + 1)) +
-                  I((phys_activity + 1) * log(phys_activity + 1)),
+bt_model <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + stress +
+                  anxiety:chronic +
+                  I(age * log(age)) +
+                  I((depression + 1) * log(depression + 1)) +
+                  I((anxiety + 1) * log(anxiety + 1)) +
+                  I((stress + 1) * log(stress + 1)),
                 family = binomial, data = dataset2)
 
-tidy(bt_model) %>%
+bt_terms <- tidy(bt_model) %>%
   filter(str_detect(term, "log")) %>%
-  mutate(term = c("years_working x log(years_working)", "phys_activity x log(phys_activity)")) %>%
-  kable(digits = 3)
+  mutate(term = c("age x log(age)", "depression x log(depression)",
+                  "anxiety x log(anxiety)", "stress x log(stress)"))
+kable(bt_terms, digits = 3)
 ```
 
 ```{r}
 #| label: fig-logit-linearity
-#| fig-cap: "Empirical logit of depression across deciles of each continuous covariate, with a linear fit"
-#| fig-height: 4
+#| fig-cap: "Empirical logit of poor sleep across groups of each continuous covariate, with a linear fit (DASS-21 scores grouped by value, capped at 8+)"
+#| fig-height: 4.5
 
-dataset2 %>%
-  pivot_longer(c(years_working, phys_activity)) %>%
-  group_by(name) %>%
-  mutate(decile = ntile(value, 10)) %>%
-  group_by(name, decile) %>%
-  summarise(x = mean(value),
-            events = sum(depression == "depressed"),
-            n = n(), .groups = "drop") %>%
-  mutate(emp_logit = log((events + 0.5) / (n - events + 0.5))) %>%
+emp_logit <- function(data, var, groups) {
+  data %>%
+    mutate(x_group = groups) %>%
+    group_by(x_group) %>%
+    summarise(x = mean(.data[[var]]),
+              events = sum(poor_sleep == "poor"),
+              n = n(), .groups = "drop") %>%
+    mutate(emp_logit = log((events + 0.5) / (n - events + 0.5)),
+           variable = var)
+}
+
+bind_rows(
+  emp_logit(dataset2, "age", ntile(dataset2$age, 8)),
+  emp_logit(dataset2, "depression", pmin(dataset2$depression, 8)),
+  emp_logit(dataset2, "anxiety", pmin(dataset2$anxiety, 8)),
+  emp_logit(dataset2, "stress", pmin(dataset2$stress, 8))
+) %>%
   ggplot(aes(x, emp_logit)) +
-  geom_point(size = 2) +
-  geom_smooth(method = "lm", se = FALSE) +
-  facet_wrap(~ name, scales = "free_x") +
-  labs(x = NULL, y = "Empirical logit of depression")
+  geom_point(aes(size = n), alpha = 0.7) +
+  geom_smooth(aes(weight = n), method = "lm", se = FALSE) +
+  facet_wrap(~ variable, scales = "free_x", nrow = 1) +
+  labs(x = NULL, y = "Empirical logit of poor sleep", size = "n")
 ```
 
-Neither x·log(x) term is significant (both p > 0.05), and the empirical logits follow roughly straight lines. **Linearity in the logit holds.**
+None of the x·log(x) terms is significant (all p > 0.05; smallest p = `r round(min(bt_terms$p.value), 3)`). The empirical logits rise roughly linearly with the DASS-21 scores and show no clear trend for age. **Linearity in the logit holds.**
 
 ### Independence
 
-Each observation is a different worker, simulated independently with no clustering or repeated measures, so **independence holds by design**.
+Each respondent completed the questionnaire once, anonymously and independently. There are no repeated measures or clustering in the analysis, so **independence is assumed by design**. Respondents recruited through the same retiree association may share some characteristics, which is a minor limitation.
 
 ### Absence of multicollinearity
 
 ```{r}
 #| label: tbl-vif
-#| tbl-cap: "Variance inflation factors (VIF): Model 1, Model 2, and Model 2 with phys_activity centred"
+#| tbl-cap: "Variance inflation factors (VIF): Model 1, Model 2, and Model 2 with anxiety centred"
 
 dataset2 <- dataset2 %>%
-  mutate(phys_activity_c = phys_activity - mean(phys_activity))
+  mutate(anxiety_c = anxiety - mean(anxiety))
 
-log_m2_c <- glm(depression ~ years_working + phys_activity_c + obesity + phys_activity_c:obesity,
+log_m2_c <- glm(poor_sleep ~ age + education + chronic + depression + anxiety_c + stress +
+                  anxiety_c:chronic,
                 family = binomial, data = dataset2)
 
 vif_m1 <- vif(log_m1)
@@ -546,7 +620,8 @@ vif_m2 <- vif(log_m2)
 vif_m2c <- vif(log_m2_c)
 
 tibble(
-  Term = c("years_working", "phys_activity", "obesity", "phys_activity:obesity"),
+  Term = c("age", "education", "chronic", "depression", "anxiety", "stress",
+           "anxiety x chronic"),
   `Model 1` = c(vif_m1, NA),
   `Model 2` = vif_m2,
   `Model 2 (centred)` = vif_m2c
@@ -554,11 +629,16 @@ tibble(
   kable(digits = 2)
 ```
 
-In Model 1 all VIFs are close to 1, so there is no multicollinearity. In Model 2, obesity and the interaction have VIFs of about `r round(vif_m2["obesity"], 1)` and `r round(vif_m2["phys_activity:obesity"], 1)`. This is **structural** collinearity: the product term is built from its own components. **Centring** phys_activity brings every VIF below `r ceiling(max(vif_m2c))` without changing the interaction estimate or the model fit (identical deviance: `r round(deviance(log_m2), 2)` vs `r round(deviance(log_m2_c), 2)`). The collinearity is therefore not a real problem. Only the main-effect coefficients change meaning: they become effects at the mean activity level.
+In Model 1, all VIFs are below 5. The highest are stress (`r round(vif_m1["stress"], 2)`) and depression (`r round(vif_m1["depression"], 2)`), which reflect their strong correlation (r = `r round(cor2["depression", "stress"], 2)`). This is **moderate** collinearity. It doesn't invalidate the model, but it makes the separate effects of depression and stress less precise and harder to separate. In Model 2, anxiety and the interaction reach VIFs of `r round(vif_m2[["anxiety"]], 1)` and `r round(vif_m2[[length(vif_m2)]], 1)`. This is partly **structural** collinearity from the product term. **Centring** anxiety lowers the VIFs of chronic illness (`r round(vif_m2[["chronic"]], 2)` to `r round(vif_m2c[["chronic"]], 2)`) and of the interaction (to `r round(vif_m2c[[length(vif_m2c)]], 2)`), without changing the model fit (identical deviance: `r round(deviance(log_m2), 2)` vs `r round(deviance(log_m2_c), 2)`). Anxiety stays at `r round(vif_m2c[["anxiety_c"]], 1)`, just above the concern threshold of 5, because it is correlated with both the interaction and the other DASS-21 scores. This is another reason to prefer Model 1, where all VIFs are below 3.
 
 ## Influential analysis
 
-Cut-offs used: **Cook's distance** > 4/n = `r round(4/400, 3)`; **|DFBETAS|** > 2/√n = `r round(2/sqrt(400), 3)`; **leverage** > 2(k+1)/n = `r round(2 * 5 / 400, 3)` (k = 4 terms).
+Cut-offs used: **Cook's distance** > 4/n; **|DFBETAS|** > 2/√n; **leverage** > 2(k+1)/n, where k is the number of model terms.
+
+| Model | n | k | Cook's D cut-off | DFBETAS cut-off | Leverage cut-off |
+|---|---|---|---|---|---|
+| Linear Model 2 | 400 | 4 | `r round(4/400, 4)` | `r round(2/sqrt(400), 3)` | `r round(2 * 5 / 400, 3)` |
+| Logistic Model 2 | 391 | 7 | `r round(4/391, 4)` | `r round(2/sqrt(391), 3)` | `r round(2 * 8 / 391, 3)` |
 
 ```{r}
 #| label: influence-function
@@ -573,10 +653,11 @@ influence_table <- function(model) {
     cooks = cooks.distance(model),
     leverage = hatvalues(model),
     max_dfbetas = apply(abs(dfb), 1, max),
-    dfbetas_interaction = dfb[, ncol(dfb)]
+    dfbetas_interaction = dfb[, ncol(dfb)],
+    lev_cut = 2 * (k + 1) / n
   ) %>%
     mutate(flag_cooks = cooks > 4 / n,
-           flag_leverage = leverage > 2 * (k + 1) / n,
+           flag_leverage = leverage > lev_cut,
            flag_dfbetas = max_dfbetas > 2 / sqrt(n))
 }
 
@@ -615,7 +696,7 @@ plot_influence <- function(infl, title) {
     labs(x = NULL, y = "DFBETAS (interaction)")
   p3 <- ggplot(infl, aes(id, leverage, colour = flag_leverage)) +
     geom_point(size = 1) +
-    geom_hline(yintercept = 2 * 5 / n, linetype = "dashed") +
+    geom_hline(yintercept = infl$lev_cut[1], linetype = "dashed") +
     labs(x = "Observation", y = "Leverage")
   (p1 / p2 / p3) &
     scale_colour_manual(values = c(`FALSE` = "grey50", `TRUE` = "red"), guide = "none")
@@ -626,15 +707,14 @@ plot_influence(infl_lin, "Linear Model 2") | plot_influence(infl_log, "Logistic 
 
 ```{r}
 #| label: tbl-top-influential
-#| tbl-cap: "Five most influential observations by Cook's distance in each model"
+#| tbl-cap: "Five most influential observations by Cook's distance in each model (Dataset 2 shows diagnostics only, to protect participant confidentiality)"
 
 top_lin <- infl_lin %>% slice_max(cooks, n = 5) %>%
   left_join(dataset1, by = "id") %>%
   select(id, qol, years_working, phys_activity, obesity, cooks, leverage, max_dfbetas)
 
 top_log <- infl_log %>% slice_max(cooks, n = 5) %>%
-  left_join(dataset2 %>% select(-phys_activity_c), by = "id") %>%
-  select(id, depression, years_working, phys_activity, obesity, cooks, leverage, max_dfbetas)
+  select(observation = id, cooks, leverage, max_dfbetas)
 
 kable(top_lin, digits = 3, caption = "Linear")
 kable(top_log, digits = 3, caption = "Logistic")
@@ -644,40 +724,42 @@ kable(top_log, digits = 3, caption = "Logistic")
 
 ```{r}
 #| label: tbl-sensitivity
-#| tbl-cap: "Model 2 coefficients with all data and without observations flagged by Cook's distance"
+#| tbl-cap: "Model 2 estimates with all data and without observations flagged by Cook's distance"
 
 lin_m2_drop <- update(lin_m2, data = dataset1 %>% filter(!infl_lin$flag_cooks))
 log_m2_drop <- update(log_m2, data = dataset2 %>% filter(!infl_log$flag_cooks))
 
-tibble(
-  term = names(coef(lin_m2)),
-  `Linear: all data` = coef(lin_m2),
-  `Linear: without flagged` = coef(lin_m2_drop),
-  `Logistic OR: all data` = exp(coef(log_m2)),
-  `Logistic OR: without flagged` = exp(coef(log_m2_drop))
-) %>%
-  kable(digits = 3)
+sens_lin <- tibble(term = names(coef(lin_m2)),
+                   `Linear beta: all data` = coef(lin_m2),
+                   `Linear beta: without flagged` = coef(lin_m2_drop))
+sens_log <- tibble(term = names(coef(log_m2)),
+                   `Logistic OR: all data` = exp(coef(log_m2)),
+                   `Logistic OR: without flagged` = exp(coef(log_m2_drop)))
+
+kable(sens_lin, digits = 3, caption = "Linear Model 2")
+kable(sens_log, digits = 3, caption = "Logistic Model 2")
 ```
 
 ```{r}
 #| label: flagged-logistic
-#| code-summary: "Who are the influential logistic observations?"
+#| code-summary: "Who are the influential logistic observations? (grouped summary only)"
 
 flagged_log <- dataset2 %>% filter(infl_log$flag_cooks)
-flagged_log %>% count(depression, obesity)
+flagged_log %>% count(poor_sleep, chronic)
 ```
 
-No single point dominates either model: the largest Cook's distances are `r round(max(infl_lin$cooks), 3)` (linear) and `r round(max(infl_log$cooks), 3)` (logistic), far below 1. Many points pass the DFBETAS cut-off because 2/√n is a strict rule with n = 400.
+No single point dominates either model: the largest Cook's distances are `r round(max(infl_lin$cooks), 3)` (linear) and `r round(max(infl_log$cooks), 3)` (logistic), far below 1. Many points pass the DFBETAS cut-off because 2/√n is a strict rule at this sample size.
 
 - **Linear model:** removing the `r sum(infl_lin$flag_cooks)` observations flagged by Cook's distance changes the coefficients only slightly. The interaction moves from `r round(coef(lin_m2)[5], 2)` to `r round(coef(lin_m2_drop)[5], 2)`. The linear results are **robust**.
-- **Logistic model:** `r sum(flagged_log$depression == "depressed")` of the `r nrow(flagged_log)` flagged observations are **depressed workers** (median activity score `r median(flagged_log$phys_activity[flagged_log$depression == "depressed"])`). These are the "surprising" outcomes the model predicts poorly. Removing them keeps every effect in the same direction, but makes the effects much larger: the interaction OR falls from `r round(exp(coef(log_m2)[5]), 2)` to `r round(exp(coef(log_m2_drop)[5]), 2)`, and the obesity OR at activity 0 rises from `r round(exp(coef(log_m2)[4]), 1)` to `r round(exp(coef(log_m2_drop)[4]), 0)`. Deleting cases that don't fit the model artificially "cleans" the pattern and overstates the effects. Because these points are legitimate observations, deleting them would **bias** the results, so they were kept. We conclude that the **direction** of the logistic findings is stable, but the **size** of the obesity and interaction effects is imprecise.
+- **Logistic model:** `r sum(flagged_log$poor_sleep == "poor")` of the `r nrow(flagged_log)` flagged retirees are **poor sleepers** (median anxiety score `r median(flagged_log$anxiety[flagged_log$poor_sleep == "poor"])`). Most of these flagged poor sleepers have little or no anxiety, so the model gives them a low predicted risk and fits them poorly. Removing them makes the anxiety effect much larger: in Model 2, the OR for anxiety (no chronic illness) rises from `r round(exp(coef(log_m2)["anxiety"]), 2)` to `r round(exp(coef(log_m2_drop)["anxiety"]), 2)`, and the interaction OR falls from `r round(exp(coef(log_m2)["chronicyes:anxiety"]), 2)` to `r round(exp(coef(log_m2_drop)["chronicyes:anxiety"]), 2)`. Deleting cases that don't fit the model artificially "cleans" the pattern and overstates the effects. These are genuine respondents, so they were kept. The **direction** of the logistic findings is stable, but the **size** of the anxiety effect is sensitive to a small group of poor sleepers with little psychological distress. This points to other causes of poor sleep (for example pain, nocturia or medication) that the model doesn't include.
 
 **Remedial measures** we would consider:
 
-1. Check flagged records for data errors (not applicable here: the data are simulated and valid by construction).
+1. Check flagged records for data-entry errors against the source questionnaire (Dataset 2). Dataset 1 is simulated and valid by construction.
 2. Report the analysis with and without influential points, as above.
 3. Use robust regression (linear) or penalised (Firth) logistic regression if a few points were driving the results.
 4. Centre continuous covariates when interaction terms are present, to reduce structural collinearity.
+5. For Dataset 2, consider combining or choosing among the highly correlated DASS-21 scores, and adding other known causes of poor sleep.
 
 The main results are retained **on all data**, with the sensitivity analysis reported.
 
@@ -710,11 +792,14 @@ tbl_merge(list(tbl_lin1, tbl_lin2),
 
 ```{r}
 #| label: tbl-logistic-results
-#| tbl-cap: "Multiple logistic regression of depression: Model 1 (main effects) and Model 2 (with interaction)"
+#| tbl-cap: "Multiple logistic regression of poor sleep quality among government retirees: Model 1 (main effects) and Model 2 (with anxiety x chronic illness interaction)"
 
-log_labels <- list(years_working ~ "Years working",
-                   phys_activity ~ "Physical activity",
-                   obesity ~ "Obesity")
+log_labels <- list(age ~ "Age (years)",
+                   education ~ "Education level",
+                   chronic ~ "Chronic illness",
+                   depression ~ "Depression score",
+                   anxiety ~ "Anxiety score",
+                   stress ~ "Stress score")
 
 make_log_tbl <- function(model) {
   tbl_regression(model, exponentiate = TRUE, label = log_labels) %>%
@@ -739,7 +824,7 @@ make_log_tbl <- function(model) {
 tbl_merge(list(make_log_tbl(log_m1), make_log_tbl(log_m2)),
           tab_spanner = c("**Model 1**", "**Model 2**")) %>%
   modify_header(label = "**Variable**") %>%
-  modify_source_note("log-odds = regression coefficient; SE = standard error of the log-odds; OR = odds ratio; CI = 95% confidence interval for the OR (profile likelihood).") %>%
+  modify_source_note("Outcome: poor sleep quality (global PSQI > 5). log-odds = regression coefficient; SE = standard error of the log-odds; OR = adjusted odds ratio; CI = 95% confidence interval for the OR (profile likelihood).") %>%
   as_gt()
 ```
 
@@ -758,14 +843,23 @@ grid <- expand_grid(
 pred_lin <- bind_cols(grid, as_tibble(predict(lin_m2, newdata = grid,
                                               interval = "confidence")))
 
-# Logistic: predict on the logit scale, then back-transform with the CI
-pred_log <- predict(log_m2, newdata = grid %>%
-                      mutate(years_working = mean(dataset2$years_working)),
-                    type = "link", se.fit = TRUE)
-pred_log <- grid %>%
-  mutate(prob = plogis(pred_log$fit),
-         lwr = plogis(pred_log$fit - 1.96 * pred_log$se.fit),
-         upr = plogis(pred_log$fit + 1.96 * pred_log$se.fit))
+# Logistic: anxiety 0-15 for each chronic illness group; other covariates held
+# at their means (age, depression, stress) or most common level (education)
+grid_log <- expand_grid(
+  anxiety = seq(0, 15, by = 0.1),
+  chronic = factor(c("no", "yes"), levels = c("no", "yes")),
+  age = mean(dataset2$age),
+  education = factor("diploma and above", levels = levels(dataset2$education)),
+  depression = mean(dataset2$depression),
+  stress = mean(dataset2$stress)
+)
+
+# Predict on the logit scale, then back-transform with the CI
+p_link <- predict(log_m2, newdata = grid_log, type = "link", se.fit = TRUE)
+pred_log <- grid_log %>%
+  mutate(prob = plogis(p_link$fit),
+         lwr = plogis(p_link$fit - 1.96 * p_link$se.fit),
+         upr = plogis(p_link$fit + 1.96 * p_link$se.fit))
 ```
 
 ```{r}
@@ -784,53 +878,65 @@ p_int_lin
 
 ```{r}
 #| label: fig-interaction-logistic
-#| fig-cap: "Predicted probability of depression against physical activity score for obese and non-obese workers (logistic Model 2, years working held at its mean; shaded bands = 95% CI)"
+#| fig-cap: "Predicted probability of poor sleep quality against DASS-21 anxiety score for retirees with and without chronic illness (logistic Model 2; age, depression and stress held at their means, education = diploma and above; shaded bands = 95% CI)"
 
-p_int_log <- ggplot(pred_log, aes(phys_activity, prob, colour = obesity, fill = obesity)) +
+p_int_log <- ggplot(pred_log, aes(anxiety, prob, colour = chronic, fill = chronic)) +
   geom_ribbon(aes(ymin = lwr, ymax = upr), alpha = 0.2, colour = NA) +
   geom_line(linewidth = 1.2) +
-  scale_colour_manual(values = obesity_colours) +
-  scale_fill_manual(values = obesity_colours) +
+  scale_colour_manual(values = chronic_colours) +
+  scale_fill_manual(values = chronic_colours) +
   scale_y_continuous(labels = scales::percent) +
-  labs(x = "Physical activity score (0-10)", y = "Predicted probability of depression",
-       colour = NULL, fill = NULL)
+  labs(x = "DASS-21 anxiety score", y = "Predicted probability of poor sleep",
+       colour = "Chronic illness", fill = "Chronic illness")
 p_int_log
 ```
 
 ### Interactive versions
 
-Hover over the lines to read the predicted values at any activity score.
+Hover over the lines to read the predicted values at any score.
 
 ```{r}
 #| label: fig-interaction-interactive
-#| fig-cap: "Interactive interaction plots: predicted QOL (top) and predicted probability of depression (bottom)"
+#| fig-cap: "Interactive interaction plots: predicted QOL by physical activity and obesity (top); predicted probability of poor sleep by anxiety and chronic illness (bottom)"
 #| fig-height: 8
 
 subplot(ggplotly(p_int_lin), ggplotly(p_int_log), nrows = 2,
-        shareX = TRUE, titleY = TRUE)
+        titleX = TRUE, titleY = TRUE, margin = 0.08)
 ```
 
 ## Interpretation
 
 ```{r}
 #| label: slopes
-#| code-summary: "Compute group-specific slopes"
+#| code-summary: "Compute group-specific slopes and key quantities"
 
 b_lin <- coef(lin_m2)
 slope_lin_nonobese <- b_lin["phys_activity"]
 slope_lin_obese <- b_lin["phys_activity"] + b_lin["phys_activity:obesityobese"]
-
-b_log <- coef(log_m2)
-or_nonobese <- exp(b_log["phys_activity"])
-or_obese <- exp(b_log["phys_activity"] + b_log["phys_activity:obesityobese"])
-
 p_lin_int <- tidy(lin_m2) %>% filter(term == "phys_activity:obesityobese") %>% pull(p.value)
-p_log_int <- tidy(log_m2) %>% filter(term == "phys_activity:obesityobese") %>% pull(p.value)
-ci_log_int <- exp(confint(log_m2)["phys_activity:obesityobese", ])
 
 # Activity score at which the obese and non-obese lines cross
 cross_lin <- -b_lin["obesityobese"] / b_lin["phys_activity:obesityobese"]
-cross_log <- -b_log["obesityobese"] / b_log["phys_activity:obesityobese"]
+
+# Logistic: Model 1 adjusted ORs (preferred model)
+m1_or <- tidy(log_m1, exponentiate = TRUE, conf.int = TRUE)
+get_or <- function(term_name, what = "estimate") m1_or[[what]][m1_or$term == term_name]
+
+# Logistic: Model 2 anxiety OR in each chronic illness group
+b_log <- coef(log_m2)
+or_anx_nochronic <- exp(b_log["anxiety"])
+or_anx_chronic <- exp(b_log["anxiety"] + b_log["chronicyes:anxiety"])
+p_log_int <- tidy(log_m2) %>% filter(term == "chronicyes:anxiety") %>% pull(p.value)
+ci_log_int <- exp(confint(log_m2)["chronicyes:anxiety", ])
+
+# Practical significance from Model 1: anxiety score 0 vs 5, others typical
+typical <- tibble(age = mean(dataset2$age),
+                  education = factor("diploma and above", levels = levels(dataset2$education)),
+                  chronic = factor("yes", levels = c("no", "yes")),
+                  depression = mean(dataset2$depression),
+                  stress = mean(dataset2$stress),
+                  anxiety = c(0, 5))
+prob_anx <- predict(log_m1, newdata = typical, type = "response")
 ```
 
 ### Linear regression: quality of life
@@ -847,43 +953,45 @@ cross_log <- -b_log["obesityobese"] / b_log["phys_activity:obesityobese"]
 
 **Practical significance:** a 2-point rise in activity (for example from low to moderate) is associated with about `r round(2 * slope_lin_nonobese, 1)` more QOL points in non-obese workers and `r round(2 * slope_lin_obese, 1)` in obese workers. On a 0-100 scale this is a meaningful gain, which suggests **physical activity programmes may give the greatest QOL benefit to obese workers**.
 
-### Logistic regression: depression
+### Logistic regression: poor sleep quality
 
-**Main effects (Model 2):**
+**Main effects (Model 1, the preferred model).** All ORs are adjusted for the other variables in the model.
 
-- **Years working:** each extra year is associated with `r round((exp(b_log["years_working"]) - 1) * 100, 1)`% higher odds of depression (OR = `r round(exp(b_log["years_working"]), 3)`, p = `r round(tidy(log_m2)$p.value[2], 3)`), adjusted for the other variables. Over 10 years the OR is about `r round(exp(10 * b_log["years_working"]), 2)`.
-- **Physical activity:** in **non-obese** workers, each 1-point increase in activity is associated with `r round((1 - or_nonobese) * 100, 0)`% lower odds of depression (OR = `r round(or_nonobese, 2)`, p = `r round(tidy(log_m2)$p.value[3], 3)`).
-- **Obesity:** at activity 0, obese workers have `r round(exp(b_log["obesityobese"]), 1)` times the odds of depression of non-obese workers (p = `r round(tidy(log_m2)$p.value[4], 3)`). This is an extrapolation to an activity level few workers have, which explains its wide CI. The extra odds for obese workers shrink as activity rises and disappear at an activity score of about `r round(cross_log, 1)`.
+- **Anxiety:** each 1-point increase in the DASS-21 anxiety score is associated with `r round((get_or("anxiety") - 1) * 100, 0)`% higher odds of poor sleep quality (adjusted OR = `r round(get_or("anxiety"), 2)`, 95% CI `r round(get_or("anxiety", "conf.low"), 2)` to `r round(get_or("anxiety", "conf.high"), 2)`, p < 0.001). Anxiety is **significantly associated** with poor sleep quality, and it is the strongest factor, as in the dissertation.
+- **Stress:** each 1-point increase in the stress score is associated with `r round((get_or("stress") - 1) * 100, 0)`% higher odds of poor sleep (adjusted OR = `r round(get_or("stress"), 2)`, 95% CI `r round(get_or("stress", "conf.low"), 2)` to `r round(get_or("stress", "conf.high"), 2)`, p = `r round(get_or("stress", "p.value"), 3)`). Stress is **significantly associated** with poor sleep quality.
+- **Depression:** the adjusted OR is `r round(get_or("depression"), 2)` (95% CI `r round(get_or("depression", "conf.low"), 2)` to `r round(get_or("depression", "conf.high"), 2)`, p = `r round(get_or("depression", "p.value"), 3)`), so depression is **not significantly associated** after adjustment. The OR below 1 is unexpected, because depression is positively associated on its own (crude OR 1.28 in the dissertation). The reversal comes from depression's strong correlation with stress (r = `r round(cor2["depression", "stress"], 2)`): once stress and anxiety are in the model, depression has little independent information left. It should not be read as depression protecting against poor sleep.
+- **Age** (OR = `r round(get_or("age"), 2)`, p = `r round(get_or("age", "p.value"), 3)`), **education** (diploma and above vs certificate and below, OR = `r round(get_or("educationdiploma and above"), 2)`, p = `r round(get_or("educationdiploma and above", "p.value"), 3)`) and **chronic illness** (OR = `r round(get_or("chronicyes"), 2)`, p = `r round(get_or("chronicyes", "p.value"), 3)`) are **not significantly associated** with poor sleep quality.
 
-**Interaction:** the ratio of ORs is `r round(exp(b_log["phys_activity:obesityobese"]), 2)` (95% profile CI `r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`; Wald p = `r sprintf("%.3f", p_log_int)`; likelihood ratio test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`). In obese workers, each activity point is associated with `r round((1 - or_obese) * 100, 0)`% lower odds of depression (OR = `r round(or_obese, 2)`), compared with `r round((1 - or_nonobese) * 100, 0)`% in non-obese workers. The evidence is **borderline**. The Wald p value sits right at 0.05, while the likelihood ratio test and the profile CI (which excludes 1) favour an interaction. The likelihood ratio test is the more reliable of these in small samples [@hosmer2013], so we conclude there is **modest evidence that activity is more protective against depression in obese workers**. In @fig-interaction-logistic the obese curve starts higher but falls more steeply.
+**Interaction (Model 2):** the ratio of ORs for anxiety × chronic illness is `r round(exp(b_log["chronicyes:anxiety"]), 2)` (95% CI `r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`, Wald p = `r round(p_log_int, 3)`; likelihood ratio test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`). The point estimates suggest anxiety is a little less strongly linked to poor sleep in retirees **with** chronic illness (OR per point `r round(or_anx_chronic, 2)`) than in those without (OR `r round(or_anx_nochronic, 2)`). However, the interaction is **not statistically significant** and its CI includes 1. In @fig-interaction-logistic the two curves overlap widely. We conclude that **the effect of anxiety on sleep quality does not differ by chronic illness status**.
 
-**Model 1 vs Model 2:** in Model 1, obesity is **not** significant (OR = `r round(exp(coef(log_m1)["obesityobese"]), 2)`, p = `r round(tidy(log_m1)$p.value[4], 3)`). Ignoring the interaction averages a large harmful effect of obesity at low activity with no effect (or even a slightly reversed one) at high activity. Model 2 has a lower AIC and a significant LR test, so it describes the data better.
+**Model 1 vs Model 2:** the interaction adds no explanatory value (LR test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`; AIC `r round(AIC(log_m1), 1)` vs `r round(AIC(log_m2), 1)`). The main effects are almost identical in the two models. **Model 1 is the preferred, simpler model.** This agrees with the dissertation, which found no interactions to retain.
 
-**Practical significance:** for an obese worker at mean years working, raising activity from 3 to 7 lowers the predicted probability of depression from `r scales::percent(pred_log$prob[pred_log$phys_activity == 3 & pred_log$obesity == "obese"], 1)` to `r scales::percent(pred_log$prob[pred_log$phys_activity == 7 & pred_log$obesity == "obese"], 1)`. For a non-obese worker the change is from `r scales::percent(pred_log$prob[pred_log$phys_activity == 3 & pred_log$obesity == "not obese"], 1)` to `r scales::percent(pred_log$prob[pred_log$phys_activity == 7 & pred_log$obesity == "not obese"], 1)`. These are large absolute reductions, and they support activity promotion as part of workplace mental-health programmes.
+**Practical significance:** for a typical retiree (with chronic illness, education diploma and above, other scores at their means), the predicted probability of poor sleep rises from `r scales::percent(prob_anx[1], 1)` at an anxiety score of 0 to `r scales::percent(prob_anx[2], 1)` at a score of 5. This is a large change within the range most retirees score in. Even low-level anxiety symptoms matter for sleep, which supports **routine screening for anxiety and stress** in retiree health programmes and when sleep complaints are assessed.
 
-Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m2)$R2, 3)`), which is typical for logistic models. It means that much of the variation in depression is not explained by these three factors.
+Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m1)$R2, 3)`, Nagelkerke = `r round(r2_nagelkerke(log_m1), 3)` for Model 1), so most of the variation in sleep quality is explained by factors outside the model.
 
 ### Assumption violations
 
 - **Linear model:** linearity, normality, homoscedasticity and independence were all met, so the estimates and p values are valid.
-- **Logistic model:** linearity in the logit and independence were met. The high VIFs in Model 2 are structural (caused by the product term) and disappear after centring, so the inference is unaffected.
+- **Logistic model:** linearity in the logit and independence were met. Multicollinearity is **moderate**: the DASS-21 scores correlate above 0.7 and depression shows a sign reversal. The VIFs stay below 5, so the model is usable, but the separate effects of depression and stress should be interpreted cautiously. The higher VIFs in Model 2 come partly from the product term; centring reduces them, and Model 1 is preferred anyway.
 
 ### Influential points
 
-A number of observations exceed the Cook's distance, leverage and DFBETAS cut-offs, as expected with n = 400 and strict rules. Refitting without the points flagged by Cook's distance (@tbl-sensitivity) leaves the **linear** results essentially unchanged. In the **logistic** model the directions are unchanged, but the obesity and interaction effects become much larger, because the removed points are mostly unexpected depression cases. Because the data are simulated, these points are genuine random variation, not errors, so they were kept. The logistic effect sizes should be read as imprecise.
+In the **linear** model, refitting without the points flagged by Cook's distance (@tbl-sensitivity) leaves the results essentially unchanged. In the **logistic** model the directions are unchanged, but the anxiety effect becomes much larger, because more than half of the removed points are poor sleepers with low DASS-21 scores. These are genuine respondents, so they were kept. The size of the anxiety OR should be read as imprecise, and other causes of poor sleep deserve study.
 
 ### Limitations and suggestions
 
-1. **Simulated data:** the results reflect the chosen parameters, not real workers. They demonstrate the methods, not real-world effects.
-2. **Cross-sectional design:** associations, not causation. Depression may reduce activity (reverse causation).
-3. **Few events for the logistic interaction:** only `r sum(dataset2$depression == "depressed")` depressed workers, so the power to detect the interaction is limited. A larger sample would give a firmer conclusion.
-4. **Bounded outcome:** QOL was kept within 0-100. With real data, ceiling or floor effects could need a different model.
-5. **Omitted confounders:** with real data, age, sex, occupation and income should be added.
-6. **Suggestions:** validate on new data, consider centring by default when using interactions, and present results as group-specific slopes or ORs, which readers find easier than interaction coefficients.
+1. **Dataset 1 is simulated:** its results reflect the chosen parameters, not real workers. They demonstrate the methods, not real-world effects.
+2. **Dataset 2 is a cross-sectional study with availability sampling:** associations, not causation. Poor sleep can also worsen anxiety (reverse causation), and the sample may not represent all retirees in Kelantan.
+3. **Self-reported measures:** PSQI and DASS-21 are subjective, and DASS-21 scores were low and skewed, so few retirees had high distress.
+4. **Collinearity of DASS-21 subscales:** depression, anxiety and stress overlap strongly. A total DASS-21 score, or choosing one subscale, may give more stable estimates.
+5. **Power for interactions:** with `r sum(dataset2$poor_sleep == "poor")` poor sleepers, the study had limited power to detect a modest interaction.
+6. **Omitted factors:** pain, nocturia, sleep medication, physical activity and BMI were not modelled. They may explain the poor sleepers with low distress.
+7. **Suggestions:** validate the models in a new sample, report model fit (Hosmer-Lemeshow, AUC) alongside pseudo-R², centre continuous covariates when using interactions, and present results as group-specific effects or predicted probabilities.
 
 # References {.unnumbered}
 
 ::: {#refs}
 :::
 
-R packages used: tidyverse [@tidyverse], gtsummary [@gtsummary], broom, corrplot, lmtest, car [@car], performance [@performance], patchwork and plotly.
+R packages used: tidyverse [@tidyverse], gtsummary [@gtsummary], broom, corrplot, lmtest, car [@car], performance [@performance], patchwork, plotly and readxl.
