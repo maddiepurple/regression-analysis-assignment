@@ -21,6 +21,16 @@ description: RREAAAPP steps for multiple linear regression in R (Reason, Read, E
 
 **Publish:** create github repository (`git init`, `git push`), ask before publishing
 
-Worked example: `analysis/linear_regression.qmd`
+## Evaluate
 
-Evaluate: follow `EVALUATION.md` (re-run in Positron, compare with another AI, check p values and interpretation)
+**Re-run:** open the folder in Positron, render `analysis/linear_regression.qmd`, no errors, numbers match the answer key in `EVALUATION.md`
+
+**Compare:** give another agentic AI the same data and prompt, compare n, covariates, β, 95% CI, p values, R², find the reason for any difference
+
+**p value:** p < 0.05 = significant, p ≥ 0.05 = not significant, 95% CI excludes 0 = p < 0.05, write p < 0.001 (not p = 0), p is not the probability that H0 is true
+
+**Interpretation:** "significantly associated" or "not significantly associated" must match the p value, positive β = increase, negative β = decrease, say "adjusted for other covariates", say "associated with" (not "causes"), report β (not odds ratio)
+
+**Honesty:** report assumption test results, influential observations and possible remedies
+
+Worked example: `analysis/linear_regression.qmd` · Full checklist and answer key: `EVALUATION.md`
