@@ -1,0 +1,356 @@
+---
+title: "Multiple Linear Regression of HbA1c (RREAAAPP)"
+format:
+  html:
+    toc: true
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+# 1. Reason
+
+- **Outcome:** `hba1c` (mmol/l), a continuous variable.
+- **Aim:** find the relationship between hba1c and the independent variables, using multiple linear regression in R.
+- **Candidate covariates:** fbs, age, gender, crural, bmi, waist, msbpr, mdbpr, ldl, hdl.
+- **Why linear regression:** the outcome is continuous and assumed normally distributed given the covariates.
+
+# 2. Read
+
+```{r}
+library(tidyverse)
+library(haven)
+library(here)
+library(gtsummary)
+library(corrplot)
+library(broom)
+library(lmtest)
+```
+
+```{r}
+data1 <- read_dta(here("data", "datamssm_a.dta"), .name_repair = "unique")
+glimpse(data1)
+```
+
+Change labelled variables into factors (keep the original names).
+
+```{r}
+data1 <- data1 %>%
+  mutate(across(where(is.labelled), as_factor))
+```
+
+# 3. Explore
+
+## Summary and missing data
+
+```{r}
+data1 %>%
+  select(-codesub) %>%
+  tbl_summary(statistic = all_continuous() ~ "{mean} ({sd})")
+```
+
+```{r}
+colSums(is.na(data1))
+```
+
+## Create BMI
+
+```{r}
+data1 <- data1 %>%
+  mutate(bmi = weight / height^2)
+```
+
+## Numerical variables: histograms
+
+```{r}
+data1 %>%
+  select(hba1c, fbs, age, bmi, waist, msbpr, mdbpr, ldl, hdl) %>%
+  pivot_longer(everything()) %>%
+  ggplot(aes(value)) +
+  geom_histogram() +
+  facet_wrap(~ name, scales = "free")
+```
+
+## Numerical variables: box plots
+
+```{r}
+data1 %>%
+  select(hba1c, fbs, age, bmi, waist, msbpr, mdbpr, ldl, hdl) %>%
+  pivot_longer(everything()) %>%
+  ggplot(aes(y = value)) +
+  geom_boxplot() +
+  facet_wrap(~ name, scales = "free")
+```
+
+## Categorical variables: bar charts
+
+```{r}
+ggplot(data1, aes(gender)) + geom_bar()
+ggplot(data1, aes(crural)) + geom_bar()
+```
+
+## Possible data-entry errors (flagged, not removed)
+
+Thresholds from the practical: hba1c ≤ 2.5, ldl ≤ 0.5, mdbpr < 40.
+
+```{r}
+data1 %>%
+  filter(hba1c <= 2.5 | ldl <= 0.5 | mdbpr < 40) %>%
+  select(codesub, hba1c, ldl, mdbpr)
+```
+
+## Correlation between numerical covariates
+
+```{r}
+cor.data <- data1 %>%
+  select(fbs, age, bmi, waist, msbpr, mdbpr, ldl, hdl) %>%
+  cor(use = "complete.obs")
+
+round(cor.data, 2)
+corrplot(cor.data, method = "number")
+```
+
+Pairs with r > 0.7: **bmi and waist** (0.79), **msbpr and mdbpr** (0.72). These may cause collinearity.
+
+## Analysis dataset (complete cases)
+
+```{r}
+data2 <- data1 %>%
+  select(codesub, hba1c, fbs, age, gender, crural, bmi,
+         waist, msbpr, mdbpr, ldl, hdl) %>%
+  drop_na()
+
+nrow(data2)
+```
+
+# 4. Assumptions
+
+| # | Assumption | Checked by |
+|---|---|---|
+| 1 | X values are fixed (non-random) | Study design |
+| 2 | Y is normally distributed for each set of X | Q-Q plot, histogram, Shapiro-Wilk |
+| 3 | Equal variance of Y across X | Residuals vs fitted, Breusch-Pagan |
+| 4 | Y values are independent | Study design (one record per person) |
+| 5 | Linearity; model correctly specified | Residual plots |
+| 6 | No multicollinearity | Correlation r ≤ 0.7 |
+
+# 5. Analyze
+
+## Constant-only model
+
+```{r}
+mod0 <- lm(hba1c ~ 1, data = data2)
+tidy(mod0, conf.int = TRUE)
+```
+
+## Univariable models
+
+```{r}
+covariates <- c("fbs", "age", "gender", "crural", "bmi",
+                "waist", "msbpr", "mdbpr", "ldl", "hdl")
+
+uv <- map(covariates, ~ lm(reformulate(.x, "hba1c"), data = data2)) %>%
+  map(tidy, conf.int = TRUE) %>%
+  bind_rows() %>%
+  filter(term != "(Intercept)")
+uv
+```
+
+## Multivariable model (all covariates, no interaction)
+
+```{r}
+mod.full <- lm(hba1c ~ fbs + age + gender + crural + bmi + waist +
+                 msbpr + mdbpr + ldl + hdl, data = data2)
+tidy(mod.full, conf.int = TRUE)
+```
+
+## Variable selection
+
+```{r}
+step.bw <- MASS::stepAIC(mod.full, direction = "backward", trace = FALSE)
+step.fw <- MASS::stepAIC(mod0, direction = "forward", trace = FALSE,
+                         scope = list(upper = mod.full, lower = mod0))
+step.both <- MASS::stepAIC(mod0, direction = "both", trace = FALSE,
+                           scope = list(upper = mod.full, lower = mod0))
+
+formula(step.bw)
+formula(step.fw)
+formula(step.both)
+```
+
+All three methods select: fbs, age, crural, waist, msbpr, mdbpr, ldl.
+
+## Choosing the final model
+
+msbpr and mdbpr are highly correlated (r = 0.72), the SBP/DBP problem from the lecture. Following the lecture's rule (drop one of a pair with r > 0.7), we keep **msbpr** and remove mdbpr. bmi was already dropped by stepAIC (it is correlated with waist, r = 0.79).
+
+```{r}
+mod.sel <- lm(hba1c ~ fbs + age + crural + waist + msbpr + mdbpr + ldl,
+              data = data2)
+mod.final <- lm(hba1c ~ fbs + age + crural + waist + msbpr + ldl,
+                data = data2)
+tidy(mod.final, conf.int = TRUE)
+```
+
+## Model comparison
+
+```{r}
+anova(mod.final, mod.sel)
+anova(mod.final, mod.full)
+```
+
+p < 0.05 means the bigger model fits significantly better. We still keep `mod.final` because it is simpler and avoids the collinearity between msbpr and mdbpr.
+
+## Confounding check (crude vs adjusted β)
+
+```{r}
+crude <- uv %>% select(term, crude = estimate)
+adj <- tidy(mod.final) %>% select(term, adjusted = estimate)
+inner_join(crude, adj, by = "term")
+```
+
+Most β values shrink after adjustment (for example ldl and age), which suggests confounding. msbpr changes sign: it is positive alone but negative once fbs and age are in the model. Whether a covariate is a confounder or a mediator depends on subject-matter knowledge (lecture).
+
+# 6. Assessment
+
+## Overall fit
+
+```{r}
+glance(mod.final) %>%
+  select(r.squared, adj.r.squared, statistic, p.value, nobs)
+```
+
+## Diagnostic plots
+
+```{r}
+#| fig-height: 8
+par(mfrow = c(2, 2))
+plot(mod.final)
+par(mfrow = c(1, 1))
+```
+
+## Residuals vs covariates
+
+```{r}
+res <- augment(mod.final, data = data2)
+
+res %>%
+  select(.resid, fbs, age, waist, msbpr, ldl) %>%
+  pivot_longer(-.resid) %>%
+  ggplot(aes(value, .resid)) +
+  geom_point(alpha = 0.3) +
+  geom_smooth() +
+  facet_wrap(~ name, scales = "free_x")
+```
+
+## Normality and equal variance
+
+```{r}
+ggplot(res, aes(.resid)) + geom_histogram()
+shapiro.test(residuals(mod.final))
+bptest(mod.final)
+```
+
+Both tests give p < 0.05, so the residuals are **not normal** and the variance is **not equal**. The practical found the same with its model.
+
+## Outliers, leverage and influence
+
+```{r}
+k <- length(coef(mod.final)) - 1
+n <- nobs(mod.final)
+c(leverage_cutoff = (2 * k + 2) / n, cooks_cutoff = 4 / n)
+
+influen <- res %>%
+  filter(.std.resid > 2 | .std.resid < -2 |
+         .hat > (2 * k + 2) / n | .cooksd > 4 / n)
+
+nrow(influen)
+influen %>%
+  select(codesub, hba1c, fbs, .fitted, .std.resid, .hat, .cooksd) %>%
+  arrange(desc(.cooksd)) %>%
+  head(10)
+```
+
+## Refit without influential observations
+
+```{r}
+data2.clean <- data2 %>% anti_join(influen, by = "codesub")
+mod.final2 <- lm(formula(mod.final), data = data2.clean)
+
+compare <- inner_join(
+  tidy(mod.final) %>% select(term, all_data = estimate),
+  tidy(mod.final2) %>% select(term, no_influential = estimate),
+  by = "term")
+compare
+glance(mod.final2) %>% select(r.squared, adj.r.squared, nobs)
+```
+
+About 10% of observations are flagged. Most have very high fbs with a lower-than-expected hba1c. Without them the fbs β falls (from about 0.38 to 0.29) and the crural β changes sign, so the results are sensitive to these points. The main model is still reported on all data, and this sensitivity is described alongside it.
+
+## Remedial measure (lecture): Box-Cox
+
+```{r}
+MASS::boxcox(mod.final)
+```
+
+The best λ is about 0, which suggests a **log transformation** of hba1c could improve normality and equal variance (a possible next step).
+
+# 7. Presentation
+
+## Table 1: Characteristics
+
+```{r}
+data2 %>%
+  select(-codesub) %>%
+  tbl_summary(statistic = all_continuous() ~ "{mean} ({sd})")
+```
+
+## Table 2: Univariable and multivariable linear regression
+
+```{r}
+tbl.uv <- data2 %>%
+  select(hba1c, fbs, age, crural, waist, msbpr, ldl) %>%
+  tbl_uvregression(method = lm, y = hba1c)
+
+tbl.mv <- tbl_regression(mod.final)
+
+tbl_merge(list(tbl.uv, tbl.mv),
+          tab_spanner = c("**Univariable**", "**Multivariable**")) %>%
+  modify_source_note(paste0("Multivariable model: R² = ",
+                            round(glance(mod.final)$r.squared, 3),
+                            ", adjusted R² = ",
+                            round(glance(mod.final)$adj.r.squared, 3)))
+```
+
+## Final equation
+
+```{r}
+round(coef(mod.final), 4)
+```
+
+hba1c = β0 + β1(fbs) + β2(age) + β3(rural) + β4(waist) + β5(msbpr) + β6(ldl)
+
+## Interpretation
+
+```{r}
+tidy(mod.final, conf.int = TRUE) %>%
+  filter(term != "(Intercept)") %>%
+  mutate(across(c(estimate, conf.low, conf.high), ~ round(.x, 3)),
+         p.value = signif(p.value, 3)) %>%
+  select(term, estimate, conf.low, conf.high, p.value)
+```
+
+Example: for each 1 mmol/l increase in fbs, the mean hba1c increases by about 0.38 mmol/l, adjusted for age, locality, waist, systolic BP and LDL.
+
+## Prediction
+
+```{r}
+new <- tibble(fbs = c(5, 11), age = 50, crural = "urban",
+              waist = 90, msbpr = 130, ldl = 3.5)
+augment(mod.final, newdata = new)
+```
+
+# 8. Publish
+
+The skills, this analysis, the rendered report and the data are pushed to a public GitHub repository (see `README.md`).

@@ -1,0 +1,14 @@
+# Lecture materials (copyright, not shared)
+Linear_Reg_Lect_2023.html
+Linear_Reg_Lect_2023.pdf
+Linear_Regression_Practicals2023.html
+# Duplicate data at root (copies are in data/)
+/datamssm_a.dta
+/datamssm_a.csv
+# R / Quarto
+.Rhistory
+.RData
+.Rproj.user/
+analysis/*_files/
+analysis/.quarto/
+.quarto/
