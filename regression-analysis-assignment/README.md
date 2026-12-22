@@ -25,6 +25,7 @@ Linear regression of **quality of life** (simulated data, 400 workers, physical 
 | `data/dataset1_linear.csv` | Raw data: qol, years_working, phys_activity, obesity |
 | `data/private/` | Dataset 2 (real data): **not in this repository**, available on request |
 | `docs/data_generation.md` | Data generation process, parameters and justification |
+| `EVALUATION.md` | Checklist to evaluate the analysis, with an answer key |
 | `references.bib` | References cited in the report |
 | `manifest.json` | Deployment file for Posit Connect Cloud |
 
