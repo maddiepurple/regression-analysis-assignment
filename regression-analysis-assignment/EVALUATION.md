@@ -61,6 +61,8 @@ Tick each box. If a box fails, write down what was different and why.
 
 ## Step 5. Check the diagnostics are reported honestly
 - [ ] **Linear:** partial F test of squared terms p = 0.165 (linearity), Shapiro-Wilk p = 0.277, Breusch-Pagan p = 0.853, Durbin-Watson = 2.00. No clear departures from the assumptions (not "all assumptions met").
+- [ ] **Linear Model 1:** overall tests acceptable (squared terms p = 0.499, Shapiro-Wilk p = 0.349, Breusch-Pagan p = 0.658), but residuals trend with activity within each obesity group (r = 0.26 obese, −0.13 not obese), the sign of the omitted interaction.
+- [ ] Every table and figure has a caption; no raw printed output.
 - [ ] **Logistic:** Box-Tidwell terms all p > 0.05 (linearity in the logit met); independence by design; Model 1 VIFs all < 3, but the DASS-21 subscales correlate up to r = 0.83 (moderate collinearity). In Model 2, anxiety keeps a VIF of 5.4 even after centring.
 - [ ] **Influence:** Cook's distance, DFBETAS and leverage are counted for both models, and the refit without Cook's-flagged points is reported:
   - Linear: the interaction β moves only from 1.71 to 1.64 (**robust**).

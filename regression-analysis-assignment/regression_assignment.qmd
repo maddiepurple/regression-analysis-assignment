@@ -156,13 +156,19 @@ dataset2 <- read_csv(here("data", "private", "dataset2_sleep.csv"), show_col_typ
          education = factor(education, levels = c("certificate and below", "diploma and above")),
          chronic = factor(chronic, levels = c("no", "yes"))) %>%
   select(poor_sleep, age, education, chronic, depression, anxiety, stress)
+```
 
-glimpse(dataset1)
+```{r}
+#| label: tbl-data-structure
+#| tbl-cap: "Variables in each analysis dataset: type and number of observations (no individual values shown)"
 
-# Dataset 2: variable names and types only (no individual values shown)
-tibble(variable = names(dataset2),
-       type = map_chr(dataset2, ~ class(.x)[1]),
-       n = nrow(dataset2))
+bind_rows(
+  tibble(Dataset = "Dataset 1 (linear)", Variable = names(dataset1),
+         Type = map_chr(dataset1, ~ class(.x)[1]), n = nrow(dataset1)),
+  tibble(Dataset = "Dataset 2 (logistic)", Variable = names(dataset2),
+         Type = map_chr(dataset2, ~ class(.x)[1]), n = nrow(dataset2))
+) %>%
+  kable()
 ```
 
 Dataset 1 has `r nrow(dataset1)` observations and no missing values. `r round(mean(dataset1$obesity == "obese") * 100, 1)`% are obese and QOL ranges from `r min(dataset1$qol)` to `r max(dataset1$qol)`. Dataset 2 has `r nrow(dataset2)` retirees with no missing values. `r sum(dataset2$poor_sleep == "poor")` (`r round(mean(dataset2$poor_sleep == "poor") * 100, 1)`%) have poor sleep quality, matching the dissertation.
@@ -402,10 +408,9 @@ In Dataset 2, the DASS-21 scores are **highly correlated**: depression-stress r 
 lin_m1 <- lm(qol ~ years_working + phys_activity + obesity, data = dataset1)
 lin_m2 <- lm(qol ~ years_working + phys_activity + obesity + phys_activity:obesity,
              data = dataset1)
-
-tidy(lin_m1, conf.int = TRUE)
-tidy(lin_m2, conf.int = TRUE)
 ```
+
+The coefficients, standard errors, 95% CIs and p values of both models are presented in @tbl-linear-results (Part E).
 
 ### Model comparison
 
@@ -434,10 +439,9 @@ log_m1 <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + st
 log_m2 <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + stress +
                 anxiety:chronic,
               family = binomial, data = dataset2)
-
-tidy(log_m1, conf.int = TRUE, exponentiate = TRUE)
-tidy(log_m2, conf.int = TRUE, exponentiate = TRUE)
 ```
+
+The log-odds, standard errors, odds ratios, 95% CIs and p values of both models are presented in @tbl-logistic-results (Part E).
 
 ### Model comparison
 
@@ -489,7 +493,7 @@ The dissertation's final model, built with backward LR selection, kept **anxiety
 
 # Part D: Model Checking
 
-## Linear regression (Model 2)
+## Linear regression (Model 2, with Model 1 for comparison)
 
 ```{r}
 #| label: fig-linear-diag
@@ -498,6 +502,16 @@ The dissertation's final model, built with backward LR selection, kept **anxiety
 
 par(mfrow = c(2, 2))
 plot(lin_m2)
+par(mfrow = c(1, 1))
+```
+
+```{r}
+#| label: fig-linear-diag-m1
+#| fig-cap: "Linear Model 1 (main effects) diagnostic plots, for comparison with Model 2: residuals vs fitted, normal Q-Q, scale-location and residuals vs leverage"
+#| fig-height: 7
+
+par(mfrow = c(2, 2))
+plot(lin_m1)
 par(mfrow = c(1, 1))
 ```
 
@@ -548,6 +562,23 @@ tibble(
 - **Independence:** each row is a different, independently simulated worker. Durbin-Watson = `r round(dw$statistic, 2)` (close to 2, p = `r round(dw$p.value, 3)`) shows no autocorrelation.
 
 The diagnostic plots and tests showed **no clear departures from the model assumptions** in this sample, which is expected because the data were generated from a normal linear model.
+
+```{r}
+#| label: linear-m1-checks
+#| code-summary: "Model 1 assumption tests, and residual trends by obesity group"
+
+m1_sw <- shapiro.test(residuals(lin_m1))
+m1_bp <- bptest(lin_m1)
+m1_dw <- dwtest(lin_m1)
+m1_quad <- anova(lin_m1, update(lin_m1, . ~ . + I(years_working^2) + I(phys_activity^2)))
+m1_res <- residuals(lin_m1)
+m1_r_obese <- cor(m1_res[dataset1$obesity == "obese"],
+                  dataset1$phys_activity[dataset1$obesity == "obese"])
+m1_r_nonobese <- cor(m1_res[dataset1$obesity == "not obese"],
+                     dataset1$phys_activity[dataset1$obesity == "not obese"])
+```
+
+**Model 1 (main effects)** was checked the same way (@fig-linear-diag-m1). Its overall tests also look acceptable: squared terms p = `r round(m1_quad$"Pr(>F)"[2], 3)`, Shapiro-Wilk p = `r round(m1_sw$p.value, 3)`, Breusch-Pagan p = `r round(m1_bp$p.value, 3)` and Durbin-Watson = `r round(m1_dw$statistic, 2)`. However, these overall checks miss one problem: within each obesity group, Model 1's residuals still trend with physical activity, upwards in obese workers (r = `r round(m1_r_obese, 2)`) and downwards in non-obese workers (r = `r round(m1_r_nonobese, 2)`). This is the pattern expected when an interaction is left out: one common activity slope is too flat for obese workers and too steep for non-obese workers. Model 2 fits a separate slope for each group, so this trend disappears by design; together with its significantly better fit (partial F test p < 0.001), this shows that **Model 2 is the better-specified model**.
 
 ## Logistic regression (Model 2)
 
@@ -826,11 +857,13 @@ kable(sens_log, digits = 3, caption = "Logistic Model 2")
 ```
 
 ```{r}
-#| label: flagged-logistic
-#| code-summary: "Who are the influential logistic observations? (grouped summary only)"
+#| label: tbl-flagged-logistic
+#| tbl-cap: "Logistic Model 2: retirees flagged by Cook's distance, grouped by sleep quality and chronic illness (counts only)"
 
 flagged_log <- dataset2 %>% filter(infl_log$flag_cooks)
-flagged_log %>% count(poor_sleep, chronic)
+flagged_log %>%
+  count(`Sleep quality` = poor_sleep, `Chronic illness` = chronic, name = "Flagged retirees") %>%
+  kable()
 ```
 
 No single point dominates either model: the largest Cook's distances are `r round(max(infl_lin$cooks), 3)` (linear) and `r round(max(infl_log$cooks), 3)` (logistic), far below 1. Many points pass the DFBETAS cut-off because 2/√n is a strict rule at this sample size.
