@@ -1,0 +1,3 @@
+# Keep the rendered report byte-for-byte as Quarto wrote it, so the
+# checksum in manifest.json matches the file Posit downloads from GitHub
+regression-analysis-assignment/regression_assignment.html -text

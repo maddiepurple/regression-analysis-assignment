@@ -116,7 +116,7 @@ The designed **story**: each extra year of work slightly lowers QOL, and physica
 - **Design:** cross-sectional; self-administered online questionnaire; availability sampling of government retirees in Kelantan, January to June 2026; n = 391.
 - **Instruments:** sociodemographic and health proforma, the Pittsburgh Sleep Quality Index (PSQI, Malay version) and the Depression Anxiety Stress Scale-21 (DASS-21).
 - **Ethics:** approved by JEPeM USM (USM/JEPeM/KK/25110969) and registered with NMRR (NMRR ID-25-03756-YLH). Responses were anonymous.
-- **Confidentiality:** the raw data are **not** in the public repository. The cleaning script (`R/00_prepare_sleep_data.R`) is included, and the data are available from the authors on request. This report shows grouped results only.
+- **Confidentiality:** the raw data are **not** in the public repository. The cleaning script (`R/00_prepare_sleep_data.R`) is included, and the data are available from the authors on request. This report shows grouped results only: no individual values or row identifiers from Dataset 2 appear, and its influence diagnostics are plotted against predicted probability rather than row number.
 
 ```{r}
 #| label: prepare-sleep-data
@@ -767,6 +767,7 @@ influence_table <- function(model) {
   tibble(
     id = seq_len(n),
     cooks = cooks.distance(model),
+    fitted = fitted(model),
     leverage = hatvalues(model),
     max_dfbetas = apply(abs(dfb), 1, max),
     dfbetas_interaction = dfb[, ncol(dfb)],
@@ -796,44 +797,42 @@ bind_rows(Linear = infl_lin, Logistic = infl_log, .id = "Model") %>%
 
 ```{r}
 #| label: fig-influence
-#| fig-cap: "Influence plots for Model 2: Cook's distance (top), DFBETAS for the interaction term (middle) and leverage (bottom). Dashed lines show the cut-offs; red points are flagged"
+#| fig-cap: "Influence plots for Model 2: Cook's distance (top), DFBETAS for the interaction term (middle) and leverage (bottom). Dashed lines show the cut-offs; red points are flagged. Linear: plotted by observation number (simulated data). Logistic: plotted against predicted probability, so no row identifiers of real participants are shown"
 #| fig-height: 9
 
-plot_influence <- function(infl, title) {
+plot_influence <- function(infl, title, x = "id", x_label = "Observation") {
   n <- nrow(infl)
-  p1 <- ggplot(infl, aes(id, cooks, colour = flag_cooks)) +
-    geom_segment(aes(xend = id, yend = 0)) +
+  p1 <- ggplot(infl, aes(.data[[x]], cooks, colour = flag_cooks)) +
+    geom_segment(aes(xend = .data[[x]], yend = 0)) +
     geom_hline(yintercept = 4 / n, linetype = "dashed") +
     labs(title = title, x = NULL, y = "Cook's D")
-  p2 <- ggplot(infl, aes(id, dfbetas_interaction,
+  p2 <- ggplot(infl, aes(.data[[x]], dfbetas_interaction,
                          colour = abs(dfbetas_interaction) > 2 / sqrt(n))) +
     geom_point(size = 1) +
     geom_hline(yintercept = c(-2, 2) / sqrt(n), linetype = "dashed") +
     labs(x = NULL, y = "DFBETAS (interaction)")
-  p3 <- ggplot(infl, aes(id, leverage, colour = flag_leverage)) +
+  p3 <- ggplot(infl, aes(.data[[x]], leverage, colour = flag_leverage)) +
     geom_point(size = 1) +
     geom_hline(yintercept = infl$lev_cut[1], linetype = "dashed") +
-    labs(x = "Observation", y = "Leverage")
+    labs(x = x_label, y = "Leverage")
   (p1 / p2 / p3) &
     scale_colour_manual(values = c(`FALSE` = "grey50", `TRUE` = "red"), guide = "none")
 }
 
-plot_influence(infl_lin, "Linear Model 2") | plot_influence(infl_log, "Logistic Model 2")
+plot_influence(infl_lin, "Linear Model 2") |
+  plot_influence(infl_log, "Logistic Model 2", x = "fitted",
+                 x_label = "Predicted probability of poor sleep")
 ```
 
 ```{r}
 #| label: tbl-top-influential
-#| tbl-cap: "Five most influential observations by Cook's distance in each model (Dataset 2 shows diagnostics only, to protect participant confidentiality)"
+#| tbl-cap: "Five most influential workers by Cook's distance in linear Model 2 (simulated Dataset 1). Individual rows of the real Dataset 2 are not shown; its influential observations are summarised in grouped form below"
 
 top_lin <- infl_lin %>% slice_max(cooks, n = 5) %>%
   left_join(dataset1, by = "id") %>%
   select(id, qol, years_working, phys_activity, obesity, cooks, leverage, max_dfbetas)
 
-top_log <- infl_log %>% slice_max(cooks, n = 5) %>%
-  select(observation = id, cooks, leverage, max_dfbetas)
-
-kable(top_lin, digits = 3, caption = "Linear")
-kable(top_log, digits = 3, caption = "Logistic")
+kable(top_lin, digits = 3)
 ```
 
 ### Impact of influential points: refit without them
@@ -1172,13 +1171,13 @@ kable(lin_robust, digits = 2)
 - **Depression:** the adjusted OR is `r round(get_or("depression"), 2)` (95% CI `r round(get_or("depression", "conf.low"), 2)` to `r round(get_or("depression", "conf.high"), 2)`, p = `r round(get_or("depression", "p.value"), 3)`), so depression is **not significantly associated** after adjustment. The OR below 1 is unexpected, because depression is positively associated on its own (crude OR 1.28 in the dissertation). The reversal comes from depression's strong correlation with stress (r = `r round(cor2["depression", "stress"], 2)`): once stress and anxiety are in the model, depression has little independent information left. It should not be read as depression protecting against poor sleep.
 - **Age** (OR = `r round(get_or("age"), 2)`, p = `r round(get_or("age", "p.value"), 3)`), **education** (diploma and above vs certificate and below, OR = `r round(get_or("educationdiploma and above"), 2)`, p = `r round(get_or("educationdiploma and above", "p.value"), 3)`) and **chronic illness** (OR = `r round(get_or("chronicyes"), 2)`, p = `r round(get_or("chronicyes", "p.value"), 3)`) are **not significantly associated** with poor sleep quality.
 
-**Interaction (Model 2):** the ratio of ORs for anxiety × chronic illness is `r round(exp(b_log["chronicyes:anxiety"]), 2)` (95% CI `r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`, Wald p = `r round(p_log_int, 3)`; likelihood ratio test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`). The point estimates suggest anxiety is a little less strongly linked to poor sleep in retirees **with** chronic illness (OR per point `r round(or_anx_chronic, 2)`) than in those without (OR `r round(or_anx_nochronic, 2)`). However, the interaction is **not statistically significant** and its CI includes 1. In @fig-interaction-logistic the two curves overlap widely. We conclude that **the effect of anxiety on sleep quality does not differ by chronic illness status**.
+**Interaction (Model 2):** the ratio of ORs for anxiety × chronic illness is `r round(exp(b_log["chronicyes:anxiety"]), 2)` (95% CI `r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`, Wald p = `r round(p_log_int, 3)`; likelihood ratio test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`). The point estimates suggest anxiety is a little less strongly linked to poor sleep in retirees **with** chronic illness (OR per point `r round(or_anx_chronic, 2)`) than in those without (OR `r round(or_anx_nochronic, 2)`). However, the interaction is **not statistically significant** and its CI includes 1. In @fig-interaction-logistic the two curves overlap widely. The study therefore **did not detect a difference** in the anxiety association by chronic illness status. This is not proof that the association is the same in both groups: the 95% CI for the ratio of ORs (`r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`) is compatible with a weaker association in retirees with chronic illness, or one slightly stronger, and the study had limited power to detect a modest interaction (Limitation 5).
 
 **Model 1 vs Model 2:** the interaction adds no explanatory value (LR test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`; AIC `r round(AIC(log_m1), 1)` vs `r round(AIC(log_m2), 1)`). The main effects are almost identical in the two models, and Model 2 barely improves discrimination (AUC `r sprintf("%.3f", auc_m2["auc"])` vs `r sprintf("%.3f", auc_m1["auc"])`). **Model 1 is the preferred, simpler model.** This agrees with the dissertation, which found no interactions to retain.
 
 **Practical significance:** for a typical retiree (with chronic illness, education diploma and above, other scores at their means), the predicted probability of poor sleep rises from `r scales::percent(prob_anx[1], 1)` at an anxiety score of 0 to `r scales::percent(prob_anx[2], 1)` at a score of 5. This is a large change within the range most retirees score in. Even low-level anxiety symptoms matter for sleep, which supports **routine screening for anxiety and stress** in retiree health programmes and when sleep complaints are assessed.
 
-Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m1)$R2, 3)`, Nagelkerke = `r round(r2_nagelkerke(log_m1), 3)` for Model 1), so most of the variation in sleep quality is explained by factors outside the model. Even so, Model 1 fits adequately (Hosmer-Lemeshow p = `r round(hl_m1$p.value, 3)`) and has **acceptable discrimination** (AUC = `r sprintf("%.3f", auc_m1["auc"])`, 95% CI `r sprintf("%.3f", auc_m1["low"])` to `r sprintf("%.3f", auc_m1["high"])`), so it ranks poor and good sleepers reasonably well but is not precise enough for individual screening on its own.
+Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m1)$R2, 3)`, Nagelkerke = `r round(r2_nagelkerke(log_m1), 3)` for Model 1), which means Model 1 improves on a model with no covariates only modestly. Pseudo-R² values are not the proportion of variance explained (as R² is in linear regression), and they cannot be compared directly with linear R² values. Even so, Model 1 fits adequately (Hosmer-Lemeshow p = `r round(hl_m1$p.value, 3)`) and has **acceptable discrimination** (AUC = `r sprintf("%.3f", auc_m1["auc"])`, 95% CI `r sprintf("%.3f", auc_m1["low"])` to `r sprintf("%.3f", auc_m1["high"])`), so it ranks poor and good sleepers reasonably well but is not precise enough for individual screening on its own.
 
 ### Assumption violations
 

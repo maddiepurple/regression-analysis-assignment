@@ -29,7 +29,7 @@ description: RREAAAPP steps for Prof Kim's regression assignment in R - linear r
 
 **p value:** p < 0.05 = significant, p ≥ 0.05 = not significant, β: 95% CI excludes 0 = p < 0.05, OR: 95% CI excludes 1 = p < 0.05, write p < 0.001 (not p = 0), p is not the probability that H0 is true
 
-**Interpretation:** "significantly associated" or "not significantly associated" must match the p value, β > 0 or OR > 1 = higher, β < 0 or OR < 1 = lower, say "adjusted for other covariates", say "associated with" (not "causes"), linear reports β, logistic reports OR, read interactions correctly (main effect = effect in the reference group only; non-significant interaction = interpret Model 1)
+**Interpretation:** "significantly associated" or "not significantly associated" must match the p value, β > 0 or OR > 1 = higher, β < 0 or OR < 1 = lower, say "adjusted for other covariates", say "associated with" (not "causes"), linear reports β, logistic reports OR, read interactions correctly (main effect = effect in the reference group only; non-significant interaction = "no difference detected", not "no difference"; interpret Model 1)
 
 **Honesty:** report assumption test results, collinearity, influential observations, the refit without them and possible remedies; keep Dataset 2 private
 

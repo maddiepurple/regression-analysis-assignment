@@ -55,7 +55,7 @@ Tick each box. If a box fails, write down what was different and why.
 - [ ] The direction is correct: **β > 0 or OR > 1 means higher**; **β < 0 or OR < 1 means lower**.
 - [ ] **Interaction terms** are read correctly:
   - Linear: with an interaction, the activity slope is 2.98 for non-obese and 2.98 + 1.71 = 4.70 for obese workers. The obesity β (−10.87) is the gap **at activity 0 only**.
-  - Logistic: the interaction is **not significant**, so the anxiety effect is **not** different by chronic illness. Main effects are interpreted from **Model 1**.
+  - Logistic: the interaction is **not significant**, so the study **did not detect** a difference in the anxiety effect by chronic illness (not "there is no difference": the CI 0.58 to 1.11 allows modest differences). Main effects are interpreted from **Model 1**.
 - [ ] It says **"adjusted for …"** and **"associated with"**, not "causes" (Dataset 2 is cross-sectional).
 - [ ] R² is the **% of variation in QOL explained**; pseudo-R² is **not** a % of variance explained and is described as modest.
 
@@ -115,6 +115,7 @@ Tick each box. If a box fails, write down what was different and why.
 - Reading the obesity β in linear Model 2 (−10.87) as the gap for **all** workers. It applies only at activity 0, because of the interaction. Activity 0 is also outside the non-obese data, so report the gap at the mean activity score instead (−2.21).
 - Calling depression "significant" (p = 0.076) or saying it **protects** against poor sleep. Its OR < 1 comes from collinearity with stress.
 - Calling the anxiety × chronic illness interaction significant (p = 0.218), or interpreting Model 2 main effects as the final result.
+- Concluding the anxiety effect is "the same" or "does not differ" by chronic illness. A non-significant interaction means no difference was detected, not that there is none.
 - Reading anxiety's Model 2 OR (1.69) as the effect for **everyone**. With the interaction in the model, it is the effect in retirees **without** chronic illness.
 - Writing "p = 0.000" instead of "p < 0.001".
 - Reporting β for the logistic model without converting it to OR, or reporting OR for the linear model.
