@@ -29,6 +29,8 @@ Tick each box. If a box fails, write down what was different and why.
 | Logistic Model 1: anxiety OR | 1.46 (1.24, 1.74) | | |
 | Logistic Model 1: stress OR | 1.24 (1.05, 1.47) | | |
 | Logistic Model 2: interaction (anxiety × chronic) OR | 0.82, p = 0.218 | | |
+| Logistic Model 1: AUC (95% CI) | 0.753 (0.696, 0.809) | | |
+| Logistic Model 1: Hosmer-Lemeshow p (10 groups) | 0.103 | | |
 | Logistic: preferred model | Model 1 (LR test p = 0.20) | | |
 
 - [ ] If anything differs, find the reason. Common ones: a different reference group, a different PSQI cut-off (poor sleep is PSQI > 5), Wald vs profile-likelihood CIs, or a different random seed for Dataset 1 (it must be `set.seed(2024)`).
@@ -97,6 +99,8 @@ Tick each box. If a box fails, write down what was different and why.
 
 **Model comparison:** LR test χ² = 1.65, df = 1, p = 0.200, and AIC is lower for Model 1, so **Model 1 is preferred**.
 
+**Fit and discrimination:** Model 1 Hosmer-Lemeshow χ² = 13.28, df = 8, p = 0.103 (no evidence of poor fit); AUC = 0.753 (95% CI 0.696 to 0.809), acceptable discrimination. Model 2: HL p = 0.025 (but 0.02 to 0.35 depending on the number of groups), AUC = 0.761 (0.705 to 0.817).
+
 **Correct interpretation (Model 1):** each 1-point increase in the anxiety score is associated with 46% higher odds of poor sleep quality, and each 1-point increase in the stress score with 24% higher odds, adjusted for the other covariates. Depression, age, education and chronic illness are not significantly associated with poor sleep quality.
 
 ## Common mistakes to look for
@@ -108,3 +112,4 @@ Tick each box. If a box fails, write down what was different and why.
 - Reporting β for the logistic model without converting it to OR, or reporting OR for the linear model.
 - Saying anxiety "causes" poor sleep. The data are cross-sectional, so the right wording is "is associated with".
 - Calling pseudo-R² "the % of variation explained".
+- Calling AUC 0.75 "excellent" (0.7 to 0.8 is acceptable), or reading Hosmer-Lemeshow p < 0.05 as good fit (it means poor fit).

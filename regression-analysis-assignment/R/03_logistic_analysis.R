@@ -80,6 +80,18 @@ AIC(log_m1, log_m2)
 r2_mcfadden(log_m1)
 r2_nagelkerke(log_m1)
 
+# Goodness of fit (Hosmer-Lemeshow, 10 groups) and discrimination (AUC)
+performance_hosmer(log_m1, n_bins = 10)
+performance_hosmer(log_m2, n_bins = 10)
+
+auc <- function(model) {          # Mann-Whitney form of the AUC
+  y <- model$y; p <- fitted(model)
+  n1 <- sum(y == 1); n0 <- sum(y == 0)
+  (sum(rank(p)[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+auc(log_m1)
+auc(log_m2)
+
 # ---- Part D: model checking (Model 2) ---------------------------------------
 # Linearity in the logit: Box-Tidwell (x * log(x) terms; +1 for scores with zeros)
 bt <- glm(poor_sleep ~ age + education + chronic + depression + anxiety + stress +

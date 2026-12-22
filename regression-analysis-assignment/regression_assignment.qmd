@@ -633,6 +633,84 @@ tibble(
 
 In Model 1, all VIFs are below 5. The highest are stress (`r round(vif_m1["stress"], 2)`) and depression (`r round(vif_m1["depression"], 2)`), which reflect their strong correlation (r = `r round(cor2["depression", "stress"], 2)`). This is **moderate** collinearity. It doesn't invalidate the model, but it makes the separate effects of depression and stress less precise and harder to separate. In Model 2, anxiety and the interaction reach VIFs of `r round(vif_m2[["anxiety"]], 1)` and `r round(vif_m2[[length(vif_m2)]], 1)`. This is partly **structural** collinearity from the product term. **Centring** anxiety lowers the VIFs of chronic illness (`r round(vif_m2[["chronic"]], 2)` to `r round(vif_m2c[["chronic"]], 2)`) and of the interaction (to `r round(vif_m2c[[length(vif_m2c)]], 2)`), without changing the model fit (identical deviance: `r round(deviance(log_m2), 2)` vs `r round(deviance(log_m2_c), 2)`). Anxiety stays at `r round(vif_m2c[["anxiety_c"]], 1)`, just above the concern threshold of 5, because it is correlated with both the interaction and the other DASS-21 scores. This is another reason to prefer Model 1, where all VIFs are below 3.
 
+### Goodness of fit and discrimination
+
+The **Hosmer-Lemeshow test** groups retirees into 10 groups by predicted risk and compares observed with expected numbers of poor sleepers; p ≥ 0.05 means no evidence of poor fit [@hosmer2013]. The **area under the ROC curve (AUC)** is the probability that a randomly chosen poor sleeper has a higher predicted risk than a randomly chosen good sleeper (0.5 = no better than chance, 0.7-0.8 = acceptable, 0.8-0.9 = excellent) [@hosmer2013]. Its 95% CI uses the Hanley-McNeil standard error.
+
+```{r}
+#| label: auc-function
+#| code-summary: "Helper: AUC with 95% CI (Hanley-McNeil), base R only"
+
+auc_ci <- function(model) {
+  y <- model$y
+  p <- fitted(model)
+  n1 <- sum(y == 1)
+  n0 <- sum(y == 0)
+  auc <- (sum(rank(p)[y == 1]) - n1 * (n1 + 1) / 2) / (n1 * n0)  # Mann-Whitney form
+  q1 <- auc / (2 - auc)
+  q2 <- 2 * auc^2 / (1 + auc)
+  se <- sqrt((auc * (1 - auc) + (n1 - 1) * (q1 - auc^2) + (n0 - 1) * (q2 - auc^2)) / (n1 * n0))
+  c(auc = auc, low = auc - 1.96 * se, high = auc + 1.96 * se)
+}
+
+auc_m1 <- auc_ci(log_m1)
+auc_m2 <- auc_ci(log_m2)
+hl_m1 <- performance_hosmer(log_m1, n_bins = 10)
+hl_m2 <- performance_hosmer(log_m2, n_bins = 10)
+
+# Sensitivity: Hosmer-Lemeshow p value with 8 to 12 groups
+hl_groups <- tibble(groups = 8:12) %>%
+  mutate(p_m1 = map_dbl(groups, ~ performance_hosmer(log_m1, n_bins = .x)$p.value),
+         p_m2 = map_dbl(groups, ~ performance_hosmer(log_m2, n_bins = .x)$p.value))
+```
+
+```{r}
+#| label: tbl-logistic-performance
+#| tbl-cap: "Logistic regression: goodness of fit (Hosmer-Lemeshow test, 10 groups) and discrimination (AUC with 95% CI)"
+
+tibble(
+  Model = c("Model 1 (main effects)", "Model 2 (+ anxiety x chronic illness)"),
+  `HL chi-squared` = c(hl_m1$chisq, hl_m2$chisq),
+  df = c(hl_m1$df, hl_m2$df),
+  `HL p value` = c(hl_m1$p.value, hl_m2$p.value),
+  AUC = c(auc_m1["auc"], auc_m2["auc"]),
+  `AUC 95% CI` = c(sprintf("%.3f to %.3f", auc_m1["low"], auc_m1["high"]),
+                   sprintf("%.3f to %.3f", auc_m2["low"], auc_m2["high"]))
+) %>%
+  kable(digits = 3)
+```
+
+```{r}
+#| label: fig-roc
+#| fig-cap: "ROC curves for logistic Model 1 and Model 2 (diagonal = no discrimination)"
+#| fig-height: 4.5
+
+roc_points <- function(model, label) {
+  y <- model$y
+  p <- fitted(model)
+  cuts <- c(Inf, sort(unique(p), decreasing = TRUE))
+  tibble(Model = label,
+         fpr = map_dbl(cuts, ~ mean(p[y == 0] >= .x)),
+         tpr = map_dbl(cuts, ~ mean(p[y == 1] >= .x)))
+}
+
+bind_rows(
+  roc_points(log_m1, sprintf("Model 1 (AUC %.3f)", auc_m1["auc"])),
+  roc_points(log_m2, sprintf("Model 2 (AUC %.3f)", auc_m2["auc"]))
+) %>%
+  ggplot(aes(fpr, tpr, colour = Model)) +
+  geom_abline(linetype = "dashed", colour = "grey50") +
+  geom_step(linewidth = 1) +
+  coord_equal() +
+  labs(x = "1 - specificity (false positive rate)", y = "Sensitivity (true positive rate)",
+       colour = NULL) +
+  theme(legend.position = "bottom")
+```
+
+**Model 1** fits adequately: the Hosmer-Lemeshow test shows no evidence of poor fit (χ² = `r round(hl_m1$chisq, 2)`, df = `r hl_m1$df`, p = `r round(hl_m1$p.value, 3)`). Its discrimination is **acceptable** (AUC = `r sprintf("%.3f", auc_m1["auc"])`, 95% CI `r sprintf("%.3f", auc_m1["low"])` to `r sprintf("%.3f", auc_m1["high"])`): in about `r round(auc_m1["auc"] * 100)`% of poor/good sleeper pairs, the poor sleeper has the higher predicted risk. This matches the dissertation's final model (AUC 0.752, 95% CI 0.697 to 0.807).
+
+**Model 2** discriminates only slightly better (AUC = `r sprintf("%.3f", auc_m2["auc"])`; the CIs overlap almost completely), but its Hosmer-Lemeshow test is significant (χ² = `r round(hl_m2$chisq, 2)`, p = `r round(hl_m2$p.value, 3)`), suggesting **poorer calibration**. The test should be read cautiously: many retirees share the same low DASS-21 scores, so the risk groups are uneven, and the result depends on the grouping. With 8 to 12 groups, Model 2's p value ranges from `r round(min(hl_groups$p_m2), 3)` to `r round(max(hl_groups$p_m2), 3)`, while Model 1's stays between `r round(min(hl_groups$p_m1), 3)` and `r round(max(hl_groups$p_m1), 3)` (never significant). Together with the non-significant LR test and higher AIC, this supports **Model 1** as the preferred model.
+
 ## Influential analysis
 
 Cut-offs used: **Cook's distance** > 4/n; **|DFBETAS|** > 2/√n; **leverage** > 2(k+1)/n, where k is the number of model terms.
@@ -966,11 +1044,11 @@ prob_anx <- predict(log_m1, newdata = typical, type = "response")
 
 **Interaction (Model 2):** the ratio of ORs for anxiety × chronic illness is `r round(exp(b_log["chronicyes:anxiety"]), 2)` (95% CI `r round(ci_log_int[1], 2)` to `r round(ci_log_int[2], 2)`, Wald p = `r round(p_log_int, 3)`; likelihood ratio test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`). The point estimates suggest anxiety is a little less strongly linked to poor sleep in retirees **with** chronic illness (OR per point `r round(or_anx_chronic, 2)`) than in those without (OR `r round(or_anx_nochronic, 2)`). However, the interaction is **not statistically significant** and its CI includes 1. In @fig-interaction-logistic the two curves overlap widely. We conclude that **the effect of anxiety on sleep quality does not differ by chronic illness status**.
 
-**Model 1 vs Model 2:** the interaction adds no explanatory value (LR test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`; AIC `r round(AIC(log_m1), 1)` vs `r round(AIC(log_m2), 1)`). The main effects are almost identical in the two models. **Model 1 is the preferred, simpler model.** This agrees with the dissertation, which found no interactions to retain.
+**Model 1 vs Model 2:** the interaction adds no explanatory value (LR test p = `r round(log_lrt$"Pr(>Chi)"[2], 3)`; AIC `r round(AIC(log_m1), 1)` vs `r round(AIC(log_m2), 1)`). The main effects are almost identical in the two models, and Model 2 barely improves discrimination (AUC `r sprintf("%.3f", auc_m2["auc"])` vs `r sprintf("%.3f", auc_m1["auc"])`). **Model 1 is the preferred, simpler model.** This agrees with the dissertation, which found no interactions to retain.
 
 **Practical significance:** for a typical retiree (with chronic illness, education diploma and above, other scores at their means), the predicted probability of poor sleep rises from `r scales::percent(prob_anx[1], 1)` at an anxiety score of 0 to `r scales::percent(prob_anx[2], 1)` at a score of 5. This is a large change within the range most retirees score in. Even low-level anxiety symptoms matter for sleep, which supports **routine screening for anxiety and stress** in retiree health programmes and when sleep complaints are assessed.
 
-Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m1)$R2, 3)`, Nagelkerke = `r round(r2_nagelkerke(log_m1), 3)` for Model 1), so most of the variation in sleep quality is explained by factors outside the model.
+Pseudo-R² is modest (McFadden = `r round(r2_mcfadden(log_m1)$R2, 3)`, Nagelkerke = `r round(r2_nagelkerke(log_m1), 3)` for Model 1), so most of the variation in sleep quality is explained by factors outside the model. Even so, Model 1 fits adequately (Hosmer-Lemeshow p = `r round(hl_m1$p.value, 3)`) and has **acceptable discrimination** (AUC = `r sprintf("%.3f", auc_m1["auc"])`, 95% CI `r sprintf("%.3f", auc_m1["low"])` to `r sprintf("%.3f", auc_m1["high"])`), so it ranks poor and good sleepers reasonably well but is not precise enough for individual screening on its own.
 
 ### Assumption violations
 
@@ -989,7 +1067,7 @@ In the **linear** model, refitting without the points flagged by Cook's distance
 4. **Collinearity of DASS-21 subscales:** depression, anxiety and stress overlap strongly. A total DASS-21 score, or choosing one subscale, may give more stable estimates.
 5. **Power for interactions:** with `r sum(dataset2$poor_sleep == "poor")` poor sleepers, the study had limited power to detect a modest interaction.
 6. **Omitted factors:** pain, nocturia, sleep medication, physical activity and BMI were not modelled. They may explain the poor sleepers with low distress.
-7. **Suggestions:** validate the models in a new sample, report model fit (Hosmer-Lemeshow, AUC) alongside pseudo-R², centre continuous covariates when using interactions, and present results as group-specific effects or predicted probabilities.
+7. **Suggestions:** validate the models in a new sample (the AUC here is measured on the same data used to fit the model, so it is likely optimistic), centre continuous covariates when using interactions, and present results as group-specific effects or predicted probabilities.
 
 # References {.unnumbered}
 

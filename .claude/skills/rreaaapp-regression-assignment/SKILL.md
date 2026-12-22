@@ -13,7 +13,7 @@ description: RREAAAPP steps for Prof Kim's regression assignment in R - linear r
 
 **Assumptions:** linear - linearity, normality of residuals, equal variance, independence; logistic - linearity in the logit, independence, no multicollinearity
 
-**Analyze:** linear `lm()` Model 1 and Model 2, compare with `anova()` (partial F test); logistic `glm(family = binomial)` Model 1 and Model 2, compare with `anova(test = "Chisq")` (LR test) and AIC, pseudo-R² (`performance::r2_mcfadden`, `r2_nagelkerke`)
+**Analyze:** linear `lm()` Model 1 and Model 2, compare with `anova()` (partial F test); logistic `glm(family = binomial)` Model 1 and Model 2, compare with `anova(test = "Chisq")` (LR test) and AIC, pseudo-R² (`performance::r2_mcfadden`, `r2_nagelkerke`), Hosmer-Lemeshow (`performance::performance_hosmer`, p ≥ 0.05 = adequate fit) and AUC with 95% CI (0.7-0.8 acceptable, 0.8-0.9 excellent)
 
 **Assessment:** linear - `plot(model)`, residuals vs covariates, `shapiro.test`, `lmtest::bptest`, `lmtest::dwtest`; logistic - Box-Tidwell (x·log(x), +1 for zeros), empirical logit plot, VIF (`car::vif`, > 5 concern, > 10 serious, centre to reduce structural collinearity); both - Cook's distance (> 4/n), |DFBETAS| (> 2/√n), leverage (> 2(k+1)/n), refit without Cook's-flagged points, compare, suggest remedial measures
 
